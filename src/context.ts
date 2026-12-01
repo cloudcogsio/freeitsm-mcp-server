@@ -10,10 +10,15 @@ export interface Deps {
   access: Access;
 }
 
-/** The endpoint for method + template, if this server may call it. */
-export function permitted(deps: Deps, method: HttpMethod, template: string): Endpoint | undefined {
+/** The endpoint for method + template, if this server may call it (see Access.check for `only`). */
+export function permitted(deps: Deps, method: HttpMethod, template: string, only?: string[]): Endpoint | undefined {
   const ep = deps.catalogue.find(method, template);
-  return deps.access.allows(ep) ? ep : undefined;
+  return ep && deps.access.check(ep, only).ok ? ep : undefined;
+}
+
+export interface CallOptions extends RequestOptions {
+  /** the subset of the endpoint's extra permissions this request needs (see Access.check) */
+  only?: string[];
 }
 
 /** Query parameters written into the path ("/tickets?q=x"), repeated keys kept. */
@@ -34,7 +39,7 @@ function inlineQuery(path: string): Query {
  * message instead of a round trip. FreeITSM checks again on its side. The path
  * sent is exactly the normalised path that was checked.
  */
-export async function call(deps: Deps, method: HttpMethod, path: string, opts: RequestOptions = {}) {
+export async function call(deps: Deps, method: HttpMethod, path: string, { only, ...opts }: CallOptions = {}) {
   const clean = normalisePath(path);
   const ep = deps.catalogue.find(method, clean);
   if (!ep) {
@@ -45,7 +50,7 @@ export async function call(deps: Deps, method: HttpMethod, path: string, opts: R
         : `${clean} is not a FreeITSM API endpoint. Use freeitsm_list_endpoints to find the right path.`,
     );
   }
-  const availability = deps.access.check(ep);
+  const availability = deps.access.check(ep, only);
   if (!availability.ok) {
     throw new Error(`Not allowed: ${method} ${ep.path} is unavailable because ${availability.reason}.`);
   }

@@ -27,7 +27,16 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+/** Uploads in pieces as FreeITSM 5.12+ keeps them (1 MB pieces); the first piece is rate-limited once. */
+const PIECE = 1024 * 1024;
+
 function stubFreeItsm(permissions: Record<string, string[]>) {
+  const uploads = new Map<string, { size: number; received: number }>();
+  let throttled = false;
+  const state = (id: string) => {
+    const u = uploads.get(id)!;
+    return { upload_id: id, size: u.size, received: u.received, complete: u.received >= u.size, chunk_bytes: PIECE };
+  };
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     const path = url.pathname.replace(/^\/api\/v1/, "");
@@ -35,7 +44,14 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     if (path === "/spec.json") return new Response(SPEC, { headers: { "content-type": "application/json" } });
     const auth = new Headers(init?.headers).get("authorization");
     if (auth !== "Bearer fitsm_test") return json({ error: { code: "unauthenticated", message: "Invalid API key." } }, 401);
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body ? "<form>" : undefined;
+    const body =
+      typeof init?.body === "string"
+        ? JSON.parse(init.body)
+        : init?.body instanceof Uint8Array
+          ? `<${init.body.byteLength} bytes>`
+          : init?.body
+            ? "<form>"
+            : undefined;
     // A multipart form is recorded as its text fields, with file parts by their file name.
     const form =
       init?.body instanceof FormData
@@ -48,6 +64,33 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     if (path === "/tickets") return json({ data: [{ id: 1, subject: "ZZ printer" }], meta: { page: 1, per_page: 25, total: 30, total_pages: 2 } });
     if (path === "/tickets/1") return json({ data: { id: 1, subject: "ZZ printer" } });
     if (path === "/tickets/1/notes") return json({ data: { id: 9 } }, 201);
+    const method = init?.method ?? "GET";
+    if (path === "/uploads" && method === "POST") {
+      const id = `u_${String(uploads.size).padStart(32, "0")}`;
+      uploads.set(id, { size: body.size, received: 0 });
+      return json({ data: state(id) }, 201);
+    }
+    const upload = /^\/uploads\/(u_\w+)$/.exec(path)?.[1];
+    if (upload && uploads.has(upload)) {
+      if (method === "DELETE") return json({ data: { upload_id: upload, deleted: true } });
+      if (method === "PUT") {
+        if (!throttled) {
+          throttled = true;
+          return new Response(JSON.stringify({ error: { code: "rate_limited", message: "Slow down." } }), {
+            status: 429,
+            headers: { "content-type": "application/json", "retry-after": "0" },
+          });
+        }
+        const u = uploads.get(upload)!;
+        const length = (init!.body as Uint8Array).byteLength;
+        if (url.searchParams.get("offset") !== String(u.received)) return json({ error: { code: "offset_mismatch", message: "Bad offset." } }, 409);
+        if (length > PIECE) return json({ error: { code: "piece_too_large", message: "Too big." } }, 422);
+        u.received += length;
+        return json({ data: state(upload) });
+      }
+    }
+    if (path === "/knowledge/articles/5/documents") return json({ data: { id: 11 } }, 201);
+    if (path === "/knowledge/articles/6/documents") return json({ error: { code: "archived", message: "Archived." } }, 409);
     return json({ error: { code: "not_found", message: "Not found." } }, 404);
   }) as typeof fetch;
 }
@@ -280,6 +323,34 @@ test("knowledge documents: a link goes as JSON, a file as multipart with text fi
   assert.match(textOf(await add({ external_url: "https://example.com/a", content_base64: "eno=", filename: "a" })), /not both/);
   assert.match(textOf(await add({})), /Give a file/);
   assert.equal(seen.length, before);
+});
+
+test("knowledge documents: a large file goes in pieces, then by upload_id", async () => {
+  // knowledge_documents.create alone is enough: an upload needs only its purpose's permission.
+  const { client } = await connect({ knowledge_documents: ["create"] }, { FREEITSM_UPLOAD_MAX_MB: "5" });
+  const big = Buffer.alloc(Math.round(2.5 * PIECE), 7);
+  const add = (article_id: number) =>
+    client.callTool({ name: "freeitsm_add_knowledge_document", arguments: { article_id, content_base64: big.toString("base64"), filename: "zz.pdf", title: "ZZ" } });
+  const r = await add(5);
+  assert.equal(r.isError, undefined, textOf(r));
+  const { createHash } = await import("node:crypto");
+  assert.deepEqual(
+    seen.filter((s) => s.path !== "/ping").map((s) => [s.method, s.path + s.search, s.body]),
+    [
+      ["POST", "/uploads", { purpose: "knowledge_document", filename: "zz.pdf", size: big.length, sha256: createHash("sha256").update(big).digest("hex") }],
+      ["PUT", "/uploads/u_00000000000000000000000000000000?offset=0", `<${PIECE} bytes>`], // rate-limited, sent again
+      ["PUT", "/uploads/u_00000000000000000000000000000000?offset=0", `<${PIECE} bytes>`],
+      ["PUT", `/uploads/u_00000000000000000000000000000000?offset=${PIECE}`, `<${PIECE} bytes>`],
+      ["PUT", `/uploads/u_00000000000000000000000000000000?offset=${2 * PIECE}`, `<${big.length - 2 * PIECE} bytes>`],
+      ["POST", "/knowledge/articles/5/documents", { upload_id: "u_00000000000000000000000000000000", title: "ZZ" }],
+      ["DELETE", "/uploads/u_00000000000000000000000000000000", undefined], // never left behind
+    ],
+  );
+
+  // A refused hand-over discards the upload too.
+  seen = [];
+  assert.match(textOf(await add(6)), /HTTP 409/);
+  assert.deepEqual(seen.at(-1), { method: "DELETE", path: "/uploads/u_00000000000000000000000000000001", search: "", body: undefined });
 });
 
 test("upload-only endpoints are still refused by api_write", async () => {
