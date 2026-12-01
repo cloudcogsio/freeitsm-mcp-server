@@ -61,7 +61,7 @@ JSON entry of this shape:
 | `FREEITSM_API_KEY` | The API key. Required. |
 | `FREEITSM_READ_ONLY` | `true`/`false` (also `1`/`0`, `yes`/`no`, `on`/`off`). `true` hides every write tool. Any other value stops the server, so a typo never leaves it writable. |
 | `FREEITSM_UPLOAD_DIR` | Folder that the upload tools (`freeitsm_upload_change_evidence`, `freeitsm_add_project_document`, `freeitsm_add_knowledge_document`) may read local files from. Unset (the default): local files cannot be uploaded at all; base64 content still can. |
-| `FREEITSM_UPLOAD_MAX_MB` | Largest upload accepted, default 20 |
+| `FREEITSM_UPLOAD_MAX_MB` | Largest upload accepted, default 20. The whole file is held in memory while it is sent. |
 | `FREEITSM_TIMEOUT_MS` | Per-request timeout, default 30000 |
 
 The tool list is fixed when the server starts. After changing the key's permissions, restart the
@@ -78,7 +78,7 @@ are owned by root, so the process cannot modify its own code.
 
 Every change to `main` is tested, scanned and published to the GitHub Container Registry, for
 amd64 and arm64, with an SBOM and a signed build provenance attestation. Releases also get version
-tags (`0.5.0`, `0.5`).
+tags (`0.6.0`, `0.6`).
 
 ```bash
 docker pull ghcr.io/cloudcogsio/freeitsm-mcp-server:latest
@@ -90,7 +90,7 @@ For production, refer to the image by digest (`ghcr.io/cloudcogsio/freeitsm-mcp-
 in the client entry below, so it changes only when you change it. From a checkout of this
 repository, `npm run image:update` does the same for a local tag: it verifies the attestation of
 the current published image, pulls exactly that digest and tags it `freeitsm-mcp-server:latest`
-(`-- --check` only reports whether there is an update; `-- --tag 0.5.0` picks a release).
+(`-- --check` only reports whether there is an update; `-- --tag 0.6.0` picks a release).
 
 ### Building it yourself
 
@@ -170,7 +170,7 @@ Dedicated tools (each appears only if the key has the permission it needs):
 | `freeitsm_search_changes`, `freeitsm_get_change` | `GET /changes[/{id}]` |
 | `freeitsm_upload_change_evidence` | `POST /changes/{id}/attachments` (multipart) |
 | `freeitsm_add_project_document` | `POST /projects/{id}/documents` (a file as multipart, or a link as JSON) |
-| `freeitsm_add_knowledge_document` | `POST /knowledge/articles/{id}/documents` (a file as multipart, or a link as JSON) |
+| `freeitsm_add_knowledge_document` | `POST /knowledge/articles/{id}/documents` (a link as JSON; a file as multipart, or over 1 MB in pieces through `/uploads` on FreeITSM 5.12+, so PHP's per-request limit does not apply) |
 | `freeitsm_search_problems`, `freeitsm_search_assets` | `GET /problems`, `GET /assets` |
 | `freeitsm_reference_data` | the `reference.read` lookup lists (statuses, priorities, types...) |
 

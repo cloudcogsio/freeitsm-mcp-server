@@ -10,6 +10,7 @@ import * as z from "zod/v4";
 import type { HttpMethod, Query } from "../api.js";
 import { call, permitted, type Deps } from "../context.js";
 import { render, text } from "../format.js";
+import { canUploadInPieces, discardUpload, SINGLE_REQUEST_MAX_BYTES, uploadInPieces, type UploadPurpose } from "../uploads.js";
 
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
@@ -104,6 +105,9 @@ type DocumentArgs = { file_path?: unknown; content_base64?: string; filename?: s
  * POST a document that is either a file (multipart, field `file`) or a link (JSON
  * external_url), with the same extra fields either way. Returns a message instead
  * of calling FreeITSM when the arguments do not make one document.
+ *
+ * With an upload `purpose`, a file over SINGLE_REQUEST_MAX_BYTES is sent in pieces
+ * (when the install and key allow it) and handed over as JSON upload_id.
  */
 async function addDocument(
   deps: Deps,
@@ -111,10 +115,22 @@ async function addDocument(
   args: DocumentArgs,
   fields: Record<string, string | boolean | undefined>,
   signal: AbortSignal,
+  purpose?: UploadPurpose,
 ) {
   const file = await loadUpload(deps.config, args);
   if (typeof file === "string") return file;
   if (file && args.external_url) return "Give either a file or external_url, not both.";
+  if (file && purpose && file.bytes.byteLength > SINGLE_REQUEST_MAX_BYTES && canUploadInPieces(deps, purpose)) {
+    const upload_id = await uploadInPieces(deps, purpose, file, signal);
+    try {
+      return await call(deps, "POST", path, { body: defined({ upload_id, ...fields }), signal });
+    } finally {
+      // Always: a refused hand-over, or a replayed one (a retry with the same client_reference
+      // leaves the new upload unused), would otherwise hold the bytes until they expire.
+      // A used upload's receipt only matters for re-sending the same upload_id, which we never do.
+      await discardUpload(deps, purpose, upload_id);
+    }
+  }
   if (file) {
     const form = new FormData();
     form.append("file", new Blob([new Uint8Array(file.bytes)]), file.name);
@@ -506,7 +522,7 @@ To attach a document already in FreeITSM, use freeitsm_api_write with POST /proj
       {
         title: "Add a knowledge article document",
         description: `Add a document to a Knowledge article's Documents panel: either a file (at most ${maxMb} MB here; the install's own file types and size limit also apply) or a link (external_url, http or https).
-For a file: ${uploadHelp(uploadDir)}
+For a file: ${uploadHelp(uploadDir)} Files over ${SINGLE_REQUEST_MAX_BYTES / 1024 / 1024} MB are sent in pieces where FreeITSM supports it (5.12+), so large files are fine.
 show_in_help_centre=true lets customers see it in the Help Centre: set it only when the user asked for that.
 Only add what the user asked for. Retrying with the same client_reference and the same content is safe.
 To attach a document already in FreeITSM, use freeitsm_api_write with POST /knowledge/articles/{id}/documents/{document_id}/link.`,
@@ -525,7 +541,7 @@ To attach a document already in FreeITSM, use freeitsm_api_write with POST /know
       async (args, ctx) => {
         const { article_id, title, description, show_in_help_centre, client_reference, expected_revision } = args;
         const fields = { title, description, show_in_help_centre, client_reference, expected_revision };
-        const res = await addDocument(deps, `/knowledge/articles/${article_id}/documents`, args, fields, ctx.mcpReq.signal);
+        const res = await addDocument(deps, `/knowledge/articles/${article_id}/documents`, args, fields, ctx.mcpReq.signal, "knowledge_document");
         return typeof res === "string" ? text(res) : render(res, `Document added to article ${article_id} (HTTP ${res.status})`);
       },
     );

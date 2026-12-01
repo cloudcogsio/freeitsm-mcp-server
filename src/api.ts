@@ -24,6 +24,8 @@ export interface RequestOptions {
   body?: unknown;
   /** multipart body (file uploads); takes precedence over body */
   form?: FormData;
+  /** raw application/octet-stream body (a piece of an upload); takes precedence over body */
+  bytes?: Uint8Array;
   signal?: AbortSignal;
 }
 
@@ -46,7 +48,7 @@ export class ApiError extends Error {
     readonly code: string,
     readonly apiMessage: string,
     readonly details?: unknown,
-    retryAfter?: string | null,
+    readonly retryAfter?: string | null,
   ) {
     super(describeError(status, code, apiMessage, details, retryAfter));
   }
@@ -169,6 +171,9 @@ export class FreeItsmClient {
     let body: BodyInit | undefined;
     if (opts.form) {
       body = opts.form;
+    } else if (opts.bytes) {
+      headers["Content-Type"] = "application/octet-stream";
+      body = opts.bytes as Uint8Array<ArrayBuffer>; // never a SharedArrayBuffer here
     } else if (opts.body !== undefined && method !== "GET") {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(opts.body);

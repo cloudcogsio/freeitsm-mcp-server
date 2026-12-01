@@ -297,15 +297,22 @@ export class Access {
     return this.key.permissions[resource]?.includes(action) ?? false;
   }
 
-  check(endpoint: Endpoint): Availability {
+  /**
+   * @param only  for a request that needs just some of the endpoint's extra permissions (an
+   *   upload for one purpose needs that purpose's permission): a non-empty subset of them.
+   */
+  check(endpoint: Endpoint, only?: string[]): Availability {
     if (this.readOnly && WRITE_METHODS.has(endpoint.method)) {
       return { ok: false, reason: "this MCP server runs read-only (FREEITSM_READ_ONLY)" };
     }
     if (endpoint.permission === undefined) {
       return { ok: false, reason: "the permission it needs could not be determined from this FreeITSM version" };
     }
+    if (only && (!only.length || only.some((p) => !endpoint.extraPermissions.includes(p)))) {
+      return { ok: false, reason: `${only.join(", ") || "nothing"} is not among the permissions it documents` };
+    }
     // Refused calls count against the key on FreeITSM's side, so check every permission it names.
-    const missing = [endpoint.permission, ...endpoint.extraPermissions].filter((p) => !this.hasPermission(p));
+    const missing = [endpoint.permission, ...(only ?? endpoint.extraPermissions)].filter((p) => !this.hasPermission(p));
     if (missing.length) {
       return { ok: false, reason: `the API key lacks the ${missing.join(" and ")} permission${missing.length > 1 ? "s" : ""}` };
     }
