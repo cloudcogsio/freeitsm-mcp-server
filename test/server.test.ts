@@ -15,7 +15,7 @@ const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, imp
 const OPENAPI = fixture("openapi.json");
 const SPEC = fixture("spec.json");
 
-type Seen = { method: string; path: string; search: string; body: unknown };
+type Seen = { method: string; path: string; search: string; body: unknown; form?: Record<string, string> };
 let seen: Seen[] = [];
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -36,7 +36,12 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     const auth = new Headers(init?.headers).get("authorization");
     if (auth !== "Bearer fitsm_test") return json({ error: { code: "unauthenticated", message: "Invalid API key." } }, 401);
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body ? "<form>" : undefined;
-    seen.push({ method: init?.method ?? "GET", path, search: url.search, body });
+    // A multipart form is recorded as its text fields, with file parts by their file name.
+    const form =
+      init?.body instanceof FormData
+        ? Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === "string" ? v : v.name]))
+        : undefined;
+    seen.push({ method: init?.method ?? "GET", path, search: url.search, body, ...(form ? { form } : {}) });
     if (path === "/ping") {
       return json({ data: { ok: true, key: { name: "ZZ test", acts_as: "ZZ Analyst", permissions, companies: null, expires_at: null } } });
     }
@@ -249,6 +254,28 @@ test("project documents: a link goes as JSON, a file as multipart", async () => 
   });
   await add({ content_base64: Buffer.from("zz").toString("base64"), filename: "zz.txt" });
   assert.equal(seen.at(-1)!.body, "<form>");
+  const before = seen.length;
+  assert.match(textOf(await add({ external_url: "https://example.com/a", content_base64: "eno=", filename: "a" })), /not both/);
+  assert.match(textOf(await add({})), /Give a file/);
+  assert.equal(seen.length, before);
+});
+
+test("knowledge documents: a link goes as JSON, a file as multipart with text fields", async () => {
+  const none = await connect({ knowledge: ["read"] });
+  assert.ok(!none.names.includes("freeitsm_add_knowledge_document"));
+  const { client, names } = await connect({ knowledge: ["read"], knowledge_documents: ["create"] });
+  assert.ok(names.includes("freeitsm_add_knowledge_document"));
+  const add = (args: Record<string, unknown>) => client.callTool({ name: "freeitsm_add_knowledge_document", arguments: { article_id: 5, ...args } });
+  await add({ external_url: "https://example.com/zz.pdf", show_in_help_centre: true });
+  assert.deepEqual(seen.at(-1), {
+    method: "POST",
+    path: "/knowledge/articles/5/documents",
+    search: "",
+    body: { external_url: "https://example.com/zz.pdf", show_in_help_centre: true },
+  });
+  await add({ content_base64: Buffer.from("zz").toString("base64"), filename: "zz.txt", title: "ZZ guide", show_in_help_centre: false });
+  assert.equal(seen.at(-1)!.body, "<form>");
+  assert.deepEqual(seen.at(-1)!.form, { file: "zz.txt", title: "ZZ guide", show_in_help_centre: "false" });
   const before = seen.length;
   assert.match(textOf(await add({ external_url: "https://example.com/a", content_base64: "eno=", filename: "a" })), /not both/);
   assert.match(textOf(await add({})), /Give a file/);

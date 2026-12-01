@@ -98,6 +98,35 @@ function uploadHelp(uploadDir: string | null): string {
     : "Give content_base64 with filename. (Uploading local files is switched off: FREEITSM_UPLOAD_DIR is not set.)";
 }
 
+type DocumentArgs = { file_path?: unknown; content_base64?: string; filename?: string; external_url?: string };
+
+/**
+ * POST a document that is either a file (multipart, field `file`) or a link (JSON
+ * external_url), with the same extra fields either way. Returns a message instead
+ * of calling FreeITSM when the arguments do not make one document.
+ */
+async function addDocument(
+  deps: Deps,
+  path: string,
+  args: DocumentArgs,
+  fields: Record<string, string | boolean | undefined>,
+  signal: AbortSignal,
+) {
+  const file = await loadUpload(deps.config, args);
+  if (typeof file === "string") return file;
+  if (file && args.external_url) return "Give either a file or external_url, not both.";
+  if (file) {
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(file.bytes)]), file.name);
+    for (const [k, v] of Object.entries(fields)) if (v !== undefined) form.append(k, String(v));
+    return call(deps, "POST", path, { form, signal });
+  }
+  if (args.external_url) return call(deps, "POST", path, { body: defined({ external_url: args.external_url, ...fields }), signal });
+  return `Give a file (${deps.config.uploadDir ? "file_path, or " : ""}content_base64 with filename) or external_url.`;
+}
+
+const externalUrl = z.string().url().optional().describe("Link to a document held elsewhere (instead of a file)");
+
 /** Drop undefined so only the fields the model set are sent (PATCH semantics). */
 function defined<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -453,7 +482,7 @@ To attach a document already in FreeITSM, use freeitsm_api_write with POST /proj
         inputSchema: z.strictObject({
           project_id: id("Project"),
           ...fileFields(uploadDir),
-          external_url: z.string().url().optional().describe("Link to a document held elsewhere (instead of a file)"),
+          external_url: externalUrl,
           title: z.string().optional().describe("Default: the file name or the URL"),
           description: z.string().optional().describe("Free text, searchable"),
           client_reference: clientReference,
@@ -461,24 +490,43 @@ To attach a document already in FreeITSM, use freeitsm_api_write with POST /proj
         annotations: CREATE,
       },
       async (args, ctx) => {
-        const { project_id, external_url, title, description, client_reference } = args;
-        const file = await loadUpload(deps.config, args);
-        if (typeof file === "string") return text(file);
-        if (file && external_url) return text("Give either a file or external_url, not both.");
-        const path = `/projects/${project_id}/documents`;
-        const signal = ctx.mcpReq.signal;
-        let res;
-        if (file) {
-          const form = new FormData();
-          form.append("file", new Blob([new Uint8Array(file.bytes)]), file.name);
-          for (const [k, v] of Object.entries({ title, description, client_reference })) if (v !== undefined) form.append(k, v);
-          res = await call(deps, "POST", path, { form, signal });
-        } else if (external_url) {
-          res = await call(deps, "POST", path, { body: defined({ external_url, title, description, client_reference }), signal });
-        } else {
-          return text(`Give a file (${uploadDir ? "file_path, or " : ""}content_base64 with filename) or external_url.`);
-        }
-        return render(res, `Document added to project ${project_id} (HTTP ${res.status})`);
+        const { project_id, title, description, client_reference } = args;
+        const res = await addDocument(deps, `/projects/${project_id}/documents`, args, { title, description, client_reference }, ctx.mcpReq.signal);
+        return typeof res === "string" ? text(res) : render(res, `Document added to project ${project_id} (HTTP ${res.status})`);
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------- knowledge documents
+  if (can("POST", "/knowledge/articles/{id}/documents")) {
+    const { uploadDir, uploadMaxBytes } = deps.config;
+    const maxMb = +(uploadMaxBytes / 1024 / 1024).toFixed(1);
+    server.registerTool(
+      "freeitsm_add_knowledge_document",
+      {
+        title: "Add a knowledge article document",
+        description: `Add a document to a Knowledge article's Documents panel: either a file (at most ${maxMb} MB here; the install's own file types and size limit also apply) or a link (external_url, http or https).
+For a file: ${uploadHelp(uploadDir)}
+show_in_help_centre=true lets customers see it in the Help Centre: set it only when the user asked for that.
+Only add what the user asked for. Retrying with the same client_reference and the same content is safe.
+To attach a document already in FreeITSM, use freeitsm_api_write with POST /knowledge/articles/{id}/documents/{document_id}/link.`,
+        inputSchema: z.strictObject({
+          article_id: id("Knowledge article"),
+          ...fileFields(uploadDir),
+          external_url: externalUrl,
+          title: z.string().optional().describe("Default: the file name or the URL"),
+          description: z.string().optional().describe("Free text"),
+          show_in_help_centre: z.boolean().optional().describe("Show it to customers in the Help Centre (default false)"),
+          client_reference: clientReference,
+          expected_revision: z.string().optional().describe("The article revision you last read; refused (409) if the article changed since"),
+        }),
+        annotations: CREATE,
+      },
+      async (args, ctx) => {
+        const { article_id, title, description, show_in_help_centre, client_reference, expected_revision } = args;
+        const fields = { title, description, show_in_help_centre, client_reference, expected_revision };
+        const res = await addDocument(deps, `/knowledge/articles/${article_id}/documents`, args, fields, ctx.mcpReq.signal);
+        return typeof res === "string" ? text(res) : render(res, `Document added to article ${article_id} (HTTP ${res.status})`);
       },
     );
   }
