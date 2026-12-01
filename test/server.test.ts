@@ -261,6 +261,30 @@ test("upload-only endpoints are still refused by api_write", async () => {
   assert.match(textOf(r), /multipart file upload/);
 });
 
+test("uploads in pieces (5.12+): no permission of their own, raw-byte PUT refused by api_write", async () => {
+  const { deps, client } = await connect({ knowledge_images: ["create"], knowledge_documents: ["create"] });
+  const start = deps.catalogue.find("POST", "/uploads")!;
+  assert.equal(start.permission, null, "the handler checks its purpose's permission itself");
+  assert.deepEqual([...start.extraPermissions].sort(), ["knowledge_documents.create", "knowledge_images.create"]);
+  assert.equal(deps.access.check(start).ok, true);
+  // Fail closed: one of the two purpose permissions is not enough to be offered the route.
+  const partial = await connect({ knowledge_images: ["create"] });
+  assert.equal(partial.deps.access.check(partial.deps.catalogue.find("POST", "/uploads")!).ok, false);
+
+  const put = deps.catalogue.find("PUT", "/uploads/u_0123")!;
+  assert.equal(put.json, false);
+  const before = seen.length;
+  const r = await client.callTool({ name: "freeitsm_api_write", arguments: { method: "PUT", path: "/uploads/u_0123", body: {} } });
+  assert.match(textOf(r), /raw application\/octet-stream body/);
+  assert.equal(seen.length, before, "nothing sent");
+});
+
+test("get_ticket can include the ticket's participants", async () => {
+  const { client } = await connect({ tickets: ["read"], ticket_participants: ["read"] });
+  await client.callTool({ name: "freeitsm_get_ticket", arguments: { id: 1, include: ["participants"] } });
+  assert.ok(seen.some((s) => s.path === "/tickets/1/participants"));
+});
+
 test("local-file uploads: off by default, confined to FREEITSM_UPLOAD_DIR when on", async () => {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");

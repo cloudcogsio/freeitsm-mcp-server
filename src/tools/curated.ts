@@ -170,6 +170,7 @@ Examples:
       time_entries: "/tickets/{id}/time-entries",
       audit: "/tickets/{id}/audit",
       watchers: "/tickets/{id}/watchers",
+      participants: "/tickets/{id}/participants",
       forms: "/tickets/{id}/forms",
       checklists: "/tickets/{id}/checklists",
       attachments: "/tickets/{id}/attachments",
@@ -179,7 +180,7 @@ Examples:
       "freeitsm_get_ticket",
       {
         title: "Get a ticket",
-        description: `Get one ticket's full detail, optionally with its notes, email thread, SLA state, time entries, audit history, watchers, forms, checklists and attachments in the same call.
+        description: `Get one ticket's full detail, optionally with its notes, email thread, SLA state, time entries, audit history, watchers, participants (people copied on its emails), forms, checklists and attachments in the same call.
 Parts the key may not read are reported as unavailable rather than failing the whole call.
 To answer a checklist step, use freeitsm_api_write with PATCH /tickets/{id}/checklists/steps/{step_id}.`,
         inputSchema: z.strictObject({
@@ -187,7 +188,7 @@ To answer a checklist step, use freeitsm_api_write with PATCH /tickets/{id}/chec
           include: z
             .array(z.enum(Object.keys(extras) as [Extra, ...Extra[]]))
             .default([])
-            .describe("Extra parts to fetch: notes, thread, sla, time_entries, audit, watchers, forms, checklists, attachments"),
+            .describe("Extra parts to fetch: notes, thread, sla, time_entries, audit, watchers, participants, forms, checklists, attachments"),
         }),
         annotations: READ,
       },
