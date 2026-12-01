@@ -9,7 +9,8 @@ import { call, type Deps } from "../context.js";
 import { CHARACTER_LIMIT, render, text } from "../format.js";
 
 const queryValue = z.union([z.string(), z.number(), z.boolean()]);
-const UPLOAD_HINT = "for files use freeitsm_upload_change_evidence or freeitsm_add_project_document where listed";
+const UPLOAD_HINT =
+  "for files use freeitsm_upload_change_evidence, freeitsm_add_project_document or freeitsm_add_knowledge_document where listed";
 
 /** What an endpoint without a JSON body takes instead. */
 function notJson(ep: Endpoint): string {
