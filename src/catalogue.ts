@@ -41,9 +41,11 @@ export interface Endpoint {
   params: Param[];
   bodyFields: BodyField[];
   bodyExamples: { summary?: string; value: unknown }[];
+  /** the request body media types the OpenAPI document lists ([] = no body documented) */
+  bodyTypes: string[];
   /** accepts a multipart/form-data file upload */
   multipart: boolean;
-  /** accepts a JSON body (false only for upload-only endpoints) */
+  /** accepts a JSON body (false for multipart-only and raw-bytes endpoints) */
   json: boolean;
   matcher: RegExp;
 }
@@ -123,7 +125,10 @@ export class Catalogue {
         const xPermission = op["x-permission"];
         if (typeof xPermission === "string" && PERMISSION.test(xPermission)) {
           permission = xPermission.toLowerCase(); // FreeITSM 5.4+: stated per operation
-        } else if (item?.perm) {
+        } else if (xPermission === undefined && Array.isArray(op["x-permissions-also"])) {
+          // 5.12+: no permission of its own; the handler checks the ones listed (below) itself.
+          permission = null;
+        } else if (item?.perm === "none" || (item?.perm && PERMISSION.test(item.perm))) {
           permission = item.perm === "none" ? null : item.perm;
         } else if (op.responses && !op.responses["403"]) {
           permission = null; // documented with no 403: any valid key
@@ -136,9 +141,11 @@ export class Catalogue {
         const bodyExamples = Object.values(content).flatMap((c) =>
           Object.values(c.examples ?? {}).map((e) => ({ summary: e.summary, value: e.value })),
         );
+        const bodyTypes = Object.keys(content);
         const multipart = "multipart/form-data" in content || /multipart\/form-data/i.test(op.description ?? "");
-        // A described upload whose OpenAPI body is JSON takes either (e.g. a file or a link).
-        const json = !multipart || "application/json" in content;
+        // No body, or a JSON one. A described upload whose OpenAPI body is JSON takes either (a
+        // file or a link); a multipart-only or raw-bytes (octet-stream) body is not JSON.
+        const json = bodyTypes.length === 0 || "application/json" in content;
         // Second permissions, from x-permissions-also (5.4+) and the description wording (older
         // installs). FreeITSM needs them only for some requests, but a refused call counts against
         // the key, so they are all required here (fail closed).
@@ -170,6 +177,7 @@ export class Catalogue {
             .filter((p) => p.in === "body")
             .map((p) => ({ name: p.name, required: !!p.req, description: p.desc ?? "" })),
           bodyExamples,
+          bodyTypes,
           multipart,
           json,
           matcher: templateToRegex(path),

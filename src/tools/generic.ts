@@ -11,6 +11,13 @@ import { CHARACTER_LIMIT, render, text } from "../format.js";
 const queryValue = z.union([z.string(), z.number(), z.boolean()]);
 const UPLOAD_HINT = "for files use freeitsm_upload_change_evidence or freeitsm_add_project_document where listed";
 
+/** What an endpoint without a JSON body takes instead. */
+function notJson(ep: Endpoint): string {
+  return ep.multipart
+    ? `needs a multipart file upload (${UPLOAD_HINT})`
+    : `takes a raw ${ep.bodyTypes.join(" or ")} body`;
+}
+
 function line(ep: Endpoint, reason?: string): string {
   return `${ep.method.padEnd(6)} ${ep.path} - ${ep.summary}${reason ? `  [unavailable: ${reason}]` : ""}`;
 }
@@ -137,13 +144,8 @@ Accepts a template (/tickets/{id}/notes) or a concrete path (/tickets/42/notes).
         }`,
         `Usable with this key: ${a.ok ? "yes" : `no - ${a.reason}`}`,
       ];
-      if (ep.multipart) {
-        parts.push(
-          ep.json
-            ? `Body: JSON, or a multipart/form-data file upload (${UPLOAD_HINT}).`
-            : `Body: multipart/form-data upload only (${UPLOAD_HINT}).`,
-        );
-      }
+      if (ep.multipart && ep.json) parts.push(`Body: JSON, or a multipart/form-data file upload (${UPLOAD_HINT}).`);
+      else if (!ep.json) parts.push(`Body: ${notJson(ep)}; freeitsm_api_write cannot send it.`);
       const pathParams = ep.params.filter((p) => p.in === "path");
       const queryParams = ep.params.filter((p) => p.in === "query");
       if (pathParams.length) parts.push("", "Path parameters:", ...pathParams.map((p) => `- ${p.name}: ${p.description}`));
@@ -212,9 +214,7 @@ Examples:
     async ({ method, path, body, query }, ctx) => {
       if (path.includes("{")) return text(`Fill in the placeholders in ${path} with real ids first.`);
       const ep = catalogue.find(method, path);
-      if (ep && !ep.json) {
-        return text(`${method} ${ep.path} needs a multipart file upload, which this tool cannot send (${UPLOAD_HINT}).`);
-      }
+      if (ep && !ep.json) return text(`${method} ${ep.path} ${notJson(ep)}, which this tool cannot send.`);
       const res = await call(deps, method, path, { body: body ?? (method === "DELETE" ? undefined : {}), query, signal: ctx.mcpReq.signal });
       return render(res, `${method} ${normalisePath(path)} (HTTP ${res.status})`);
     },

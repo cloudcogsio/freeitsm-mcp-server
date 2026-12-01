@@ -42,6 +42,52 @@
             ]
         },
         {
+            "section": "Search",
+            "items": [
+                {
+                    "m": "GET",
+                    "p": "/search",
+                    "perm": "none",
+                    "s": "Search everything (Global Search)",
+                    "d": "Full-text search across tickets (subjects, messages, notes, attachment text), tasks, changes, problems, contracts, projects, knowledge articles and documents, in one query. Off (404) until an administrator switches Global Search on in System > Search. There is no permission of its own: each kind of record is included only if the key can read it (tickets.read, tasks.read, changes.read, problems.read, contracts.read, projects.read, knowledge.read, documents.read), internal notes only with ticket_notes.read, and only in the key's companies. Without exactly one in: the answer is data.groups - per group its total and its best three records. With exactly one in: it is a flat, ranked list (data.results, data.total, data.limit, data.offset, and data.next_offset - the offset of the next page, null on the last).",
+                    "params": [
+                        {
+                            "name": "q",
+                            "in": "query",
+                            "desc": "What to search for: words, \"exact phrases\", -excluded words, and optionally in:<group> (tickets, tasks, changes, problems, contracts, projects, knowledge, documents; repeatable), after:YYYY-MM-DD, before:YYYY-MM-DD (the record's created date, inclusive, UTC) and company:<name> (or company:\"Two Words\")",
+                            "req": true
+                        },
+                        {
+                            "name": "limit",
+                            "in": "query",
+                            "desc": "With exactly one in: - records per page (1-100, default 20)",
+                            "req": false
+                        },
+                        {
+                            "name": "offset",
+                            "in": "query",
+                            "desc": "With exactly one in: - records to skip (default 0)",
+                            "req": false
+                        }
+                    ],
+                    "section": "Search",
+                    "slug": "get-search",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Where does a word appear?",
+                                "note": "q=invoice - counts per group and the best three records of each."
+                            },
+                            {
+                                "title": "Tasks only, this year, one company",
+                                "note": "q=in:tasks after:2026-01-01 company:\"Acme Ltd\" invoice&limit=50"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
             "section": "Tickets",
             "items": [
                 {
@@ -320,7 +366,7 @@
                     "p": "\/tickets\/{id}",
                     "perm": "tickets.read",
                     "s": "Get one ticket",
-                    "d": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook.",
+                    "d": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, participants, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook.",
                     "params": [
                         {
                             "name": "id",
@@ -794,6 +840,162 @@
                                 "path": {
                                     "id": 42,
                                     "analyst_id": 7
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "GET",
+                    "p": "\/tickets\/{id}\/participants",
+                    "perm": "ticket_participants.read",
+                    "s": "List a ticket's participants",
+                    "d": "The end users copied on the ticket's emails, oldest first: the person (with whether they are still active - someone who has left stays listed but is no longer copied), their company, who added them, how (analyst or api) and when. Reply pre-fills them in Cc, and Tickets -> Settings -> General chooses which automatic emails copy them. A confidential ticket has none. GH #432.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Ticket id",
+                            "req": true
+                        }
+                    ],
+                    "section": "Ticket notes, conversation & history",
+                    "slug": "get-tickets-id-participants",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Who is copied",
+                                "note": "A manager and a colleague hit by the same outage.",
+                                "path": {
+                                    "id": 42
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "POST",
+                    "p": "\/tickets\/{id}\/participants",
+                    "perm": "ticket_participants.create",
+                    "s": "Add a participant",
+                    "d": "Copies a person on the ticket's emails, by user_id or by email. An address finds the person by their main or a linked address, or creates them as a new requester is created. Refused for the requester, someone who has left, one of the install's own mailbox addresses, an active analyst's address, and on a trashed or confidential ticket. 201 when added, 200 when they already were. GH #432.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Ticket id",
+                            "req": true
+                        },
+                        {
+                            "name": "user_id",
+                            "in": "body",
+                            "desc": "The person; or give email",
+                            "req": false
+                        },
+                        {
+                            "name": "email",
+                            "in": "body",
+                            "desc": "An address; or give user_id",
+                            "req": false
+                        }
+                    ],
+                    "body": {
+                        "email": "sam@example.com"
+                    },
+                    "section": "Ticket notes, conversation & history",
+                    "slug": "post-tickets-id-participants",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Copy someone by address",
+                                "note": "An integration adds the affected user's manager.",
+                                "path": {
+                                    "id": 42
+                                },
+                                "body": {
+                                    "email": "sam@example.com"
+                                }
+                            },
+                            {
+                                "title": "Copy a known person",
+                                "note": "",
+                                "path": {
+                                    "id": 42
+                                },
+                                "body": {
+                                    "user_id": 12
+                                }
+                            }
+                        ],
+                        "errors": [
+                            {
+                                "code": 422,
+                                "slug": "confidential",
+                                "when": "The ticket is confidential: it has no participants."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "is_requester",
+                                "when": "The person is the ticket's requester."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "inactive",
+                                "when": "The person has left."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "mailbox_address",
+                                "when": "The address is one of the install's own mailbox addresses."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "analyst_address",
+                                "when": "The address is an active analyst's (analysts follow a ticket with Watch)."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "trashed",
+                                "when": "The ticket is in the trash."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_email",
+                                "when": "The address is not valid."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "DELETE",
+                    "p": "\/tickets\/{id}\/participants\/{user_id}",
+                    "perm": "ticket_participants.delete",
+                    "s": "Remove a participant",
+                    "d": "Stops copying a person on the ticket's emails. 404 when they were not a participant. GH #432.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Ticket id",
+                            "req": true
+                        },
+                        {
+                            "name": "user_id",
+                            "in": "path",
+                            "desc": "The participant's person id",
+                            "req": true
+                        }
+                    ],
+                    "section": "Ticket notes, conversation & history",
+                    "slug": "delete-tickets-id-participants-user-id",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Stop copying someone",
+                                "note": "",
+                                "path": {
+                                    "id": 42,
+                                    "user_id": 12
                                 }
                             }
                         ]
@@ -4573,6 +4775,11 @@
                                 "code": 422,
                                 "slug": "invalid_access",
                                 "when": "The access object or a mapped principal is invalid; nothing is committed."
+                            },
+                            {
+                                "code": 413,
+                                "slug": "embedded_image_too_large",
+                                "when": "A picture embedded in body_html as a data: URL is over the install's picture limit (the same limit as an uploaded picture). error.details gives picture (its position among the embedded pictures), type, bytes, max_bytes and max_base64_length; nothing is saved. Pictures already in the article are not checked again. Upload a large picture with POST \/knowledge\/articles\/{id}\/images and use its URL instead."
                             }
                         ]
                     }
@@ -4779,6 +4986,11 @@
                                 "code": 422,
                                 "slug": "invalid_access",
                                 "when": "The access object or a mapped principal is invalid; nothing is committed."
+                            },
+                            {
+                                "code": 413,
+                                "slug": "embedded_image_too_large",
+                                "when": "A picture embedded in body_html as a data: URL is over the install's picture limit (the same limit as an uploaded picture). error.details gives picture (its position among the embedded pictures), type, bytes, max_bytes and max_base64_length; nothing is saved. Pictures already in the article are not checked again. Upload a large picture with POST \/knowledge\/articles\/{id}\/images and use its URL instead."
                             }
                         ]
                     }
@@ -5210,7 +5422,7 @@
                     "p": "\/knowledge\/articles\/{id}\/images",
                     "perm": "knowledge_images.create",
                     "s": "Upload a protected inline image",
-                    "d": "JSON upload. The largest decoded image is chosen by an administrator in Knowledge > Settings > Images (5, 10, 20, 25 or 50 MiB; 10 MiB unless changed) - read it, and the accepted formats, from GET \/knowledge\/images\/constraints rather than hard-coding it. base64 makes the request about a third larger than the image. PHP memory_limit and any web server or proxy body limit (nginx defaults to 1 MB) also apply, and a request over PHP post_max_size makes PHP warn on every upload; FreeITSM reports PHP's limits but never changes them. Uses the shared image extension\/content whitelist (PNG, JPEG, GIF, WebP, BMP, HEIC\/HEIF; no SVG), random storage names and the existing protected uploads volume. The parent article must exist and be writable before any file is stored. No unattached\/public uploads. Reuse the returned url in HTML; it re-checks article access on every read for signed-in analysts and portal users; nobody signed in gets 404, even for a public article. API clients use \/knowledge\/images\/{id}\/content with their key. Each image belongs to one article; copying content to another article requires its own upload. Original images linked from thumbnails can be uploaded separately.",
+                    "d": "JSON upload. The largest decoded image is chosen by an administrator in Knowledge > Settings > Images (5, 10, 20, 25 or 50 MiB; 10 MiB unless changed) - read it, and the accepted formats, from GET \/knowledge\/images\/constraints rather than hard-coding it. base64 makes the request about a third larger than the image. PHP memory_limit and any web server or proxy body limit (nginx defaults to 1 MB) also apply, and a request over PHP post_max_size makes PHP warn on every upload; FreeITSM reports PHP's limits but never changes them. Uses the shared image extension\/content whitelist (PNG, JPEG, GIF, WebP, BMP, HEIC\/HEIF; no SVG), random storage names and the existing protected uploads volume. The parent article must exist and be writable before any file is stored. No unattached\/public uploads. Reuse the returned url in HTML; it re-checks article access on every read for signed-in analysts and portal users; nobody signed in gets 404, even for a public article. API clients use \/knowledge\/images\/{id}\/content with their key. Each image belongs to one article; copying content to another article requires its own upload. Original images linked from thumbnails can be uploaded separately. GH #417: a picture larger than a request comfortably carries goes up in pieces instead (POST \/uploads with purpose knowledge_image) and is handed over here with upload_id in place of content_base64 - the same checks then run on it, against the limit in force at the hand-over. A retry sends the same upload_id and client_reference.",
                     "params": [
                         {
                             "name": "id",
@@ -5221,19 +5433,25 @@
                         {
                             "name": "filename",
                             "in": "body",
-                            "desc": "Original image filename with supported extension.",
-                            "req": true
+                            "desc": "Original image filename with supported extension. Required with content_base64; with upload_id it defaults to the upload's.",
+                            "req": false
                         },
                         {
                             "name": "content_base64",
                             "in": "body",
-                            "desc": "Strict base64-encoded image bytes, at most max_bytes decoded (GET \/knowledge\/images\/constraints); upstream HTTP\/PHP body limits also apply.",
-                            "req": true
+                            "desc": "Strict base64-encoded image bytes, at most max_bytes decoded (GET \/knowledge\/images\/constraints); upstream HTTP\/PHP body limits also apply. Or send upload_id instead.",
+                            "req": false
                         },
                         {
                             "name": "client_reference",
                             "in": "body",
                             "desc": "Optional stable source reference, at most 191 bytes, without surrounding whitespace or control characters; use a source namespace prefix; scope is this analyst and operation (images also the parent article), so key rotation preserves it. Retry the same JSON values to receive the existing ID with HTTP 200 and replayed=true. Object key order does not matter; changed payload returns 409 reference_conflict. A deleted object returns 404 and is never recreated. Current access is checked on every replay. References are retained until the owning analyst is deleted; keep a durable client-side source-to-target mapping.",
+                            "req": false
+                        },
+                        {
+                            "name": "upload_id",
+                            "in": "body",
+                            "desc": "GH #417: a finished upload with purpose knowledge_image, in place of content_base64",
                             "req": false
                         }
                     ],
@@ -5255,6 +5473,21 @@
                                 "code": 413,
                                 "slug": "image_too_large",
                                 "when": "image_too_large: the decoded image (or its base64) is over the install's limit; error.details gives max_bytes and max_base64_length. A web server or proxy in front of PHP may also answer 413 itself, with its own body."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "upload_used",
+                                "when": "The upload was handed over already. Only a retry of that hand-over - the same article and the same client_reference - gets its answer (200, replayed); anything else needs a new upload."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "upload_incomplete",
+                                "when": "Not every byte has arrived; error.details gives received and size."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "upload_purpose",
+                                "when": "The upload was started for another purpose."
                             }
                         ]
                     }
@@ -5308,6 +5541,673 @@
                     ],
                     "section": "Knowledge base",
                     "slug": "delete-knowledge-articles-id-images-image-id"
+                },
+                {
+                    "m": "GET",
+                    "p": "\/knowledge\/articles\/{id}\/documents",
+                    "perm": "knowledge_documents.read",
+                    "s": "List an article's documents",
+                    "d": "GH #416. Every document in the article's Documents panel, whether or not the article's HTML links to it, newest first - metadata only (never the contents): id, article_id, kind (file, link, or files for a file kept in Files), title, description, filename, mime_type, size_bytes, sha256, external_url, show_in_help_centre (this article's setting), client_reference (the key's analyst's own reference for this article, else null), uploaded_by, uploaded_at, url and content_url. url is the address to put in the article's HTML for a file: it re-checks the signed-in analyst or portal user against THIS article on every request (portal users also need show_in_help_centre), and nobody signed in gets 404; null for a link (use external_url) and for a file in Files. API clients download with content_url. Add ?client_reference= to ask whether an upload arrived without sending it again.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "client_reference",
+                            "in": "query",
+                            "desc": "Only the document the key's analyst added to this article with this reference",
+                            "req": false
+                        },
+                        {
+                            "name": "page \/ per_page",
+                            "in": "query",
+                            "desc": "Pagination (default 1 \/ 25, max per_page 100)",
+                            "req": false
+                        }
+                    ],
+                    "section": "Knowledge base",
+                    "slug": "get-knowledge-articles-id-documents",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article, or the key cannot read it (its company scope, the article's audience or access list); or the document is not on this article - even one the key could reach through another record."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "POST",
+                    "p": "\/knowledge\/articles\/{id}\/documents",
+                    "perm": "knowledge_documents.create",
+                    "s": "Add a file or a link to an article",
+                    "d": "GH #416. Send multipart\/form-data with a file part named file (and optional title, description, client_reference, show_in_help_centre, expected_revision), JSON with upload_id for a file sent in pieces (POST \/uploads with purpose knowledge_document - any size up to the limit, past PHP's and a proxy's request limits), or JSON with external_url (and the same optional fields) for a link. A file sent either way is identified for client_reference by its name and its bytes, so a client can switch to pieces and still retry safely. The same checks and storage as the Documents panel: the article must exist and be writable by the key before any file is stored; the install's allowed file types and size limit (System > Attachments); links must be http or https. PHP's upload_max_filesize and post_max_size and any proxy body limit (nginx defaults to 1 MB) also apply to the request. Returns 201 with the document and the article's new article_revision. show_in_help_centre is false unless sent as true, and is written with the link - a restricted draft can be staged without its documents ever reaching the Help Centre; customers see a shown document only once the article is published, customer-facing and theirs. Side effects: the title is searchable at once and the text of a PDF or Office file is extracted in the background (search shows it only to people who can see the article); no AI provider sees it and the article's embedding does not change; no workflow or notification runs; the article's history records it and its revision changes. Archived articles take no new documents (409 archived). For uploads use a multipart client rather than the JSON request editor.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "file",
+                            "in": "body",
+                            "desc": "Multipart file part (a file document)",
+                            "req": false
+                        },
+                        {
+                            "name": "external_url",
+                            "in": "body",
+                            "desc": "http(s) URL (a link document)",
+                            "req": false
+                        },
+                        {
+                            "name": "upload_id",
+                            "in": "body",
+                            "desc": "GH #417: a finished upload with purpose knowledge_document (a file document)",
+                            "req": false
+                        },
+                        {
+                            "name": "title",
+                            "in": "body",
+                            "desc": "Up to 255 characters. Default: the file name or the URL",
+                            "req": false
+                        },
+                        {
+                            "name": "description",
+                            "in": "body",
+                            "desc": "Free text, searchable",
+                            "req": false
+                        },
+                        {
+                            "name": "show_in_help_centre",
+                            "in": "body",
+                            "desc": "true to offer it to customers in the Help Centre on this article. Default false. In a multipart form: true, false, 1 or 0",
+                            "req": false
+                        },
+                        {
+                            "name": "client_reference",
+                            "in": "body",
+                            "desc": "Optional stable source reference, at most 191 bytes, without surrounding whitespace or control characters; use a source namespace prefix. Scope: the key's analyst and this article. The same request again (the same bytes and filename, or the same URL, and the same title, description and show_in_help_centre) returns the existing document with HTTP 200 and replayed=true, as it is NOW: nothing is written, so a title or Help Centre setting changed since is not put back and the revision does not move. A different request under the same reference is 409 reference_conflict. A document since removed from the article returns 404 and is not attached again. Find a reference's document with GET ?client_reference=.",
+                            "req": false
+                        },
+                        {
+                            "name": "expected_revision",
+                            "in": "body",
+                            "desc": "Optional. The article's revision as last read (GET \/knowledge\/articles\/{id}); a stale one is 409 revision_conflict and nothing is written. Leave it out to skip the check.",
+                            "req": false
+                        }
+                    ],
+                    "body": {
+                        "external_url": "https:\/\/sharepoint.example.com\/sites\/it\/network-runbook.pdf",
+                        "title": "Network runbook",
+                        "show_in_help_centre": false,
+                        "client_reference": "old-kb:doc:881"
+                    },
+                    "section": "Knowledge base",
+                    "slug": "post-knowledge-articles-id-documents",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 409,
+                                "slug": "reference_conflict",
+                                "when": "client_reference was used on this article for a different request."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "reference_busy",
+                                "when": "Another request with the same client_reference is being written. Retry the same request."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "archived",
+                                "when": "The article is in the recycle bin. Restore it first."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "revision_conflict",
+                                "when": "expected_revision was given and the article has changed since (in the app or through the API). Nothing was written; read the article again."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "missing_file",
+                                "when": "Neither a file part named file nor external_url was sent."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_file",
+                                "when": "The file type is not allowed, or it is over the size limit."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_field",
+                                "when": "A file and a link together, a link that is not http(s), a title over 255 characters, or a value of the wrong type."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_reference",
+                                "when": "client_reference is empty, over 191 bytes, has surrounding whitespace or control characters."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "unknown_field",
+                                "when": "A field this operation does not take."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key's analyst may only read Knowledge."
+                            },
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article, or the key cannot read it (its company scope, the article's audience or access list); or the document is not on this article - even one the key could reach through another record."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "upload_used",
+                                "when": "The upload was handed over already. Only a retry of that hand-over - the same article and the same client_reference - gets its answer (200, replayed); anything else needs a new upload."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "upload_incomplete",
+                                "when": "Not every byte has arrived; error.details gives received and size."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "upload_purpose",
+                                "when": "The upload was started for another purpose."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "POST",
+                    "p": "\/knowledge\/articles\/{id}\/documents\/{document_id}\/link",
+                    "perm": "knowledge_documents.create",
+                    "s": "Attach an existing document to an article",
+                    "d": "GH #416. Attach a document that is already in FreeITSM - on another article, a project, a contract - to this article too. The key's analyst must already be able to see it. Returns 201 with the document and article_revision. show_in_help_centre is false unless sent as true; it is this article's own setting and never changes the document on another article. A document already on the article is left exactly as it is - including its Help Centre setting, and without checking expected_revision - and returns 200, so a retry is harmless. Attaching widens who can read the document to everyone who can read this article.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "document_id",
+                            "in": "path",
+                            "desc": "Document ID",
+                            "req": true
+                        },
+                        {
+                            "name": "show_in_help_centre",
+                            "in": "body",
+                            "desc": "true to offer it in the Help Centre on this article. Default false",
+                            "req": false
+                        },
+                        {
+                            "name": "expected_revision",
+                            "in": "body",
+                            "desc": "Optional. The article's revision as last read (GET \/knowledge\/articles\/{id}); a stale one is 409 revision_conflict and nothing is written. Leave it out to skip the check.",
+                            "req": false
+                        }
+                    ],
+                    "body": {
+                        "show_in_help_centre": false
+                    },
+                    "section": "Knowledge base",
+                    "slug": "post-knowledge-articles-id-documents-document-id-link",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article or document, or the key cannot read the article, or its analyst cannot see the document."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "archived",
+                                "when": "The article is in the recycle bin. Restore it first."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "revision_conflict",
+                                "when": "expected_revision was given and the article has changed since (in the app or through the API). Nothing was written; read the article again."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key's analyst may only read Knowledge."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "PATCH",
+                    "p": "\/knowledge\/articles\/{id}\/documents\/{document_id}",
+                    "perm": "knowledge_documents.create",
+                    "s": "Change a document on an article",
+                    "d": "GH #416. Send any of title, description (null or empty clears it) and show_in_help_centre. show_in_help_centre is this article's link only: showing a document here never publishes it on another article. Title and description belong to the document itself, which every record it is attached to shows - so for a document attached anywhere else they are refused (409 document_shared, nothing written); upload a separate copy to name it differently here. Returns the document with article_revision and changed (the fields that changed; [] when the request matched what was there, in which case nothing is written and the revision does not move). Only this article's revision changes.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "document_id",
+                            "in": "path",
+                            "desc": "Document ID, on this article.",
+                            "req": true
+                        },
+                        {
+                            "name": "title",
+                            "in": "body",
+                            "desc": "Up to 255 characters, not empty",
+                            "req": false
+                        },
+                        {
+                            "name": "description",
+                            "in": "body",
+                            "desc": "Free text; null or empty clears it",
+                            "req": false
+                        },
+                        {
+                            "name": "show_in_help_centre",
+                            "in": "body",
+                            "desc": "Offer it in the Help Centre on this article",
+                            "req": false
+                        },
+                        {
+                            "name": "expected_revision",
+                            "in": "body",
+                            "desc": "Optional. The article's revision as last read (GET \/knowledge\/articles\/{id}); a stale one is 409 revision_conflict and nothing is written. Leave it out to skip the check.",
+                            "req": false
+                        }
+                    ],
+                    "body": {
+                        "show_in_help_centre": true
+                    },
+                    "section": "Knowledge base",
+                    "slug": "patch-knowledge-articles-id-documents-document-id",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 409,
+                                "slug": "document_shared",
+                                "when": "title or description for a document that is also attached elsewhere."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "revision_conflict",
+                                "when": "expected_revision was given and the article has changed since (in the app or through the API). Nothing was written; read the article again."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "missing_field",
+                                "when": "None of title, description or show_in_help_centre was sent."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_field",
+                                "when": "An empty title, a title over 255 characters, or a value of the wrong type."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "unknown_field",
+                                "when": "A field this operation does not take."
+                            },
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article, or the key cannot read it (its company scope, the article's audience or access list); or the document is not on this article - even one the key could reach through another record."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "GET",
+                    "p": "\/knowledge\/articles\/{id}\/documents\/{document_id}\/content",
+                    "perm": "knowledge_documents.read",
+                    "s": "Download a document on an article",
+                    "d": "GH #416. The file itself, as an attachment - or, for a link, {kind: \"link\", external_url} (never a redirect). Needs documents.download as well as knowledge_documents.read: no key has it unless an administrator ticks it. Only a document on THIS article, which the key can read now: revoking access to the article stops the download at once, whatever else the document is attached to. Every download is logged with the key, the address and the bytes, and counted against the key's download limits (System - API - Threat protection): past the alert level administrators are told; at the limit the download is refused (429), or the key is switched off.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "document_id",
+                            "in": "path",
+                            "desc": "Document ID, on this article.",
+                            "req": true
+                        }
+                    ],
+                    "section": "Knowledge base",
+                    "slug": "get-knowledge-articles-id-documents-document-id-content",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key lacks documents.download."
+                            },
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article, or the key cannot read it (its company scope, the article's audience or access list); or the document is not on this article - even one the key could reach through another record."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "in_files",
+                                "when": "The document is a link to a file in Files; it is opened through Files, not the API."
+                            },
+                            {
+                                "code": 429,
+                                "slug": "download_limit",
+                                "when": "The key has reached its download limit for the hour."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "key_disabled",
+                                "when": "The download guard switched the key off."
+                            },
+                            {
+                                "code": 410,
+                                "slug": "gone",
+                                "when": "The file is recorded but missing from storage."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "DELETE",
+                    "p": "\/knowledge\/articles\/{id}\/documents\/{document_id}",
+                    "perm": "knowledge_documents.delete",
+                    "s": "Take a document off an article",
+                    "d": "GH #416. Removes the link between the document and this article, not the document: one still attached to another article or record stays there, as it is. Only when that was its last link is it deleted, as in the app (document_deleted: true). Returns the article's new article_revision. A client_reference that added it is kept, so replaying that upload returns 404 instead of attaching it again.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Article ID.",
+                            "req": true
+                        },
+                        {
+                            "name": "document_id",
+                            "in": "path",
+                            "desc": "Document ID, on this article.",
+                            "req": true
+                        },
+                        {
+                            "name": "expected_revision",
+                            "in": "query",
+                            "desc": "Optional. The article's revision as last read; a stale one is 409 revision_conflict and nothing is removed",
+                            "req": false
+                        }
+                    ],
+                    "section": "Knowledge base",
+                    "slug": "delete-knowledge-articles-id-documents-document-id",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 409,
+                                "slug": "revision_conflict",
+                                "when": "expected_revision was given and the article has changed since (in the app or through the API). Nothing was written; read the article again."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key's analyst may only read Knowledge."
+                            },
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such article, or the key cannot read it (its company scope, the article's audience or access list); or the document is not on this article - even one the key could reach through another record."
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "section": "Uploads",
+            "items": [
+                {
+                    "m": "GET",
+                    "p": "\/uploads\/limits",
+                    "perm": "none",
+                    "s": "Upload limits for every purpose",
+                    "d": "GH #417. Everything a client needs so it hard-codes nothing: chunk_bytes (the largest piece this server takes - 4 MiB, or less where PHP's post_max_size is smaller; a client behind a stricter proxy simply sends smaller pieces), max_unfinished (uploads one key may have that are not handed over yet, finished or not), expires_after_hours, and for each purpose its max_bytes and accepted formats (extension and MIME types). knowledge_image follows Knowledge > Settings > Images (as GET \/knowledge\/images\/constraints); knowledge_document follows System > Attachments. Any valid key may read it.",
+                    "params": [],
+                    "section": "Uploads",
+                    "slug": "get-uploads-limits"
+                },
+                {
+                    "m": "POST",
+                    "p": "\/uploads",
+                    "perm": "knowledge_images.create \/ knowledge_documents.create",
+                    "s": "Start an upload",
+                    "d": "GH #416 \/ #417. A file of any size up to its purpose's limit goes up in pieces that fit under PHP's upload_max_filesize and post_max_size and under a proxy's body limit, resumes after a dropped connection, and never sits whole in the server's memory. Start it here, send the pieces with PUT \/uploads\/{upload_id}?offset=N, then hand the finished upload to the record that wants it with upload_id - POST \/knowledge\/articles\/{id}\/images (purpose knowledge_image) or POST \/knowledge\/articles\/{id}\/documents (purpose knowledge_document). No permission of its own: the key needs the purpose's create permission (knowledge_images.create or knowledge_documents.create), and its analyst must be able to change Knowledge. The size and the extension are checked now, before a byte is sent; the content's real type, the limit then in force and the record's access are checked again at the hand-over. At most max_unfinished (10) uploads per key that are not handed over yet - a finished upload waiting for its hand-over counts. An upload expires 24 hours after its last piece; expired ones are deleted when the next upload starts and by the nightly API tidy-up. Returns 201 with upload_id, chunk_bytes and expires_at.",
+                    "params": [
+                        {
+                            "name": "purpose",
+                            "in": "body",
+                            "desc": "knowledge_image or knowledge_document",
+                            "req": true
+                        },
+                        {
+                            "name": "filename",
+                            "in": "body",
+                            "desc": "The file's name, with its extension (1 to 255 characters)",
+                            "req": true
+                        },
+                        {
+                            "name": "size",
+                            "in": "body",
+                            "desc": "The whole file's size in bytes",
+                            "req": true
+                        },
+                        {
+                            "name": "sha256",
+                            "in": "body",
+                            "desc": "Optional. The file's SHA-256 (64 hexadecimal characters): the assembled file must match it, or the upload is discarded at its last piece (422 sha256_mismatch)",
+                            "req": false
+                        }
+                    ],
+                    "body": {
+                        "purpose": "knowledge_document",
+                        "filename": "Network runbook.pdf",
+                        "size": 48318921
+                    },
+                    "section": "Uploads",
+                    "slug": "post-uploads",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 422,
+                                "slug": "invalid_purpose",
+                                "when": "purpose is missing or not one of knowledge_image, knowledge_document."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_type",
+                                "when": "The extension is not accepted for that purpose (GET \/uploads\/limits)."
+                            },
+                            {
+                                "code": 413,
+                                "slug": "too_large",
+                                "when": "size is over the purpose's limit; error.details.max_bytes gives it."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "invalid_field",
+                                "when": "filename, size or sha256 is missing or malformed."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "too_many_uploads",
+                                "when": "The key already has max_unfinished uploads not handed over. Hand one over, DELETE one, or let one expire."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key lacks the create permission of the upload's purpose: knowledge_images.create or knowledge_documents.create."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "PUT",
+                    "p": "\/uploads\/{upload_id}",
+                    "perm": "knowledge_images.create \/ knowledge_documents.create",
+                    "s": "Send the next piece",
+                    "d": "The piece is the raw request body (Content-Type: application\/octet-stream) - not multipart and not base64, so upload_max_filesize never applies and nothing is encoded. It is streamed straight to disk. Pieces go in order: offset must equal what has arrived so far, or the answer is 409 offset_mismatch with received (and size) in error.details - a client that lost track asks GET \/uploads\/{upload_id}, or simply carries on from received. A piece is never written twice. Any size up to chunk_bytes is fine. The last piece brings received to size and the reply says complete: true (with the file's sha256); if a sha256 was given at the start and the file does not match it, the upload is discarded (422 sha256_mismatch). Each piece counts against the key's rate limit like any other request, and moves expires_at to 24 hours ahead. For clients that can only send GET and POST, POST with X-HTTP-Method-Override: PUT works too.",
+                    "params": [
+                        {
+                            "name": "upload_id",
+                            "in": "path",
+                            "desc": "The upload_id POST \/uploads returned (u_ and 32 hexadecimal characters).",
+                            "req": true
+                        },
+                        {
+                            "name": "offset",
+                            "in": "query",
+                            "desc": "Bytes already received - where this piece starts",
+                            "req": true
+                        }
+                    ],
+                    "section": "Uploads",
+                    "slug": "put-uploads-upload-id",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 409,
+                                "slug": "offset_mismatch",
+                                "when": "offset is not what has arrived so far; error.details.received says where to continue."
+                            },
+                            {
+                                "code": 413,
+                                "slug": "piece_too_large",
+                                "when": "The piece is larger than chunk_bytes (error.details.chunk_bytes). A web server or proxy in front of PHP may also answer 413 itself."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "size_exceeded",
+                                "when": "The piece goes past the size given at the start."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "empty_piece",
+                                "when": "The request body was empty."
+                            },
+                            {
+                                "code": 422,
+                                "slug": "sha256_mismatch",
+                                "when": "The assembled file does not match the sha256 given at the start; the upload was discarded."
+                            },
+                            {
+                                "code": 409,
+                                "slug": "upload_complete",
+                                "when": "Every byte has arrived already. Hand the upload over."
+                            },
+                            {
+                                "code": 400,
+                                "slug": "invalid_parameter",
+                                "when": "offset is missing or not a whole number."
+                            },
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such upload for THIS key: another key's (even one acting as the same analyst), an unknown id, or one that has expired (24 hours after its last piece)."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key lacks the create permission of the upload's purpose: knowledge_images.create or knowledge_documents.create."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "GET",
+                    "p": "\/uploads\/{upload_id}",
+                    "perm": "knowledge_images.create \/ knowledge_documents.create",
+                    "s": "How far an upload has got",
+                    "d": "received, size, complete, sha256 (once complete) and expires_at - after a dropped connection, send from received. Once handed over, used says what it became (parent_id: the article, object_id: the picture or document) until it expires 24 hours after the hand-over.",
+                    "params": [
+                        {
+                            "name": "upload_id",
+                            "in": "path",
+                            "desc": "The upload_id POST \/uploads returned (u_ and 32 hexadecimal characters).",
+                            "req": true
+                        }
+                    ],
+                    "section": "Uploads",
+                    "slug": "get-uploads-upload-id",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such upload for THIS key: another key's (even one acting as the same analyst), an unknown id, or one that has expired (24 hours after its last piece)."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key lacks the create permission of the upload's purpose: knowledge_images.create or knowledge_documents.create."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "DELETE",
+                    "p": "\/uploads\/{upload_id}",
+                    "perm": "knowledge_images.create \/ knowledge_documents.create",
+                    "s": "Give up an upload",
+                    "d": "Throws the pieces away and frees the slot in max_unfinished. On a used upload it removes only the receipt: what it became stays, and a retry of its hand-over then answers 404.",
+                    "params": [
+                        {
+                            "name": "upload_id",
+                            "in": "path",
+                            "desc": "The upload_id POST \/uploads returned (u_ and 32 hexadecimal characters).",
+                            "req": true
+                        }
+                    ],
+                    "section": "Uploads",
+                    "slug": "delete-uploads-upload-id",
+                    "extras": {
+                        "examples": [],
+                        "errors": [
+                            {
+                                "code": 404,
+                                "slug": "not_found",
+                                "when": "No such upload for THIS key: another key's (even one acting as the same analyst), an unknown id, or one that has expired (24 hours after its last piece)."
+                            },
+                            {
+                                "code": 403,
+                                "slug": "forbidden",
+                                "when": "The key lacks the create permission of the upload's purpose: knowledge_images.create or knowledge_documents.create."
+                            }
+                        ]
+                    }
                 }
             ]
         },
@@ -5912,6 +6812,69 @@
                                 "code": 422,
                                 "slug": "missing_field",
                                 "when": "'text' is empty."
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "GET",
+                    "p": "\/tasks\/{id}\/history",
+                    "perm": "task_history.read",
+                    "s": "Get the history",
+                    "d": "What the task window's History tab shows, newest first: when it was created, status changes, who completed it, reopening, start and due date changes, analyst and team assignment, title, description, priority, estimate, tag and link changes, scheduled work, time logged and removed, comments added, skipped occurrences and successors of a repeating task, checklists attached or removed, evidence exports, company moves, checklist overrides, calendar sync and each checklist step's change. kind says which record an entry comes from (event, audit, step, or read for a comment or time entry read in from its own table). A comment is one line without its text. A description change carries no text: its detail.revision is read at GET \/tasks\/{id}\/history\/revisions\/{revision}. Step entries carry the step's results and notes, so they are included only when the key also has task_checklists.read and Checklists is switched on. Up to the newest 500 entries of each of event, audit and step. GH #181, #430.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Task id",
+                            "req": true
+                        }
+                    ],
+                    "section": "Tasks",
+                    "slug": "get-tasks-id-history",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Get the history",
+                                "note": "The same entries as the task's History tab, newest first, with who did each and the value before and after.",
+                                "path": {
+                                    "id": 340
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "m": "GET",
+                    "p": "\/tasks\/{id}\/history\/revisions\/{revision}",
+                    "perm": "task_history.read",
+                    "s": "Get a description change",
+                    "d": "The task's description before and after one change, as the History tab's View shows it. The revision id is the detail.revision of a description_changed entry from GET \/tasks\/{id}\/history. The text is the task's description, so the key also needs tasks.read, as for GET \/tasks\/{id}. A revision that belongs to another task is 404. before is null when the description was empty, after when it was emptied. GH #430.",
+                    "params": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "desc": "Task id",
+                            "req": true
+                        },
+                        {
+                            "name": "revision",
+                            "in": "path",
+                            "desc": "The revision id, from detail.revision of a description_changed history entry",
+                            "req": true
+                        }
+                    ],
+                    "section": "Tasks",
+                    "slug": "get-tasks-id-history-revisions-revision",
+                    "extras": {
+                        "examples": [
+                            {
+                                "title": "Get a description change",
+                                "note": "The description before and after, with who changed it and when.",
+                                "path": {
+                                    "id": 340,
+                                    "revision": 12
+                                }
                             }
                         ]
                     }
@@ -8994,6 +9957,24 @@
                             "in": "body",
                             "desc": "true (default) \/ false",
                             "req": false
+                        },
+                        {
+                            "name": "owner_user_id \/ owner_email",
+                            "in": "body",
+                            "desc": "GH #160: the owner - a person, by id or email address. Must be active and in the cost centre's company. Clears any owner group. null or \"\" clears it",
+                            "req": false
+                        },
+                        {
+                            "name": "owner_group_id \/ owner_group",
+                            "in": "body",
+                            "desc": "The owner as a people group, by id or exact name (ignoring capitals) - for a budget a team shares. Clears any owner person. null or \"\" clears it",
+                            "req": false
+                        },
+                        {
+                            "name": "deputy_user_id \/ deputy_email",
+                            "in": "body",
+                            "desc": "The deputy - a person, by id or email, in the cost centre's company, not the owner. null or \"\" clears it",
+                            "req": false
                         }
                     ],
                     "body": {
@@ -9049,7 +10030,7 @@
                         {
                             "name": "cost_centres",
                             "in": "body",
-                            "desc": "Array of {code, name, description, parent_code, is_active}. code is required; name is required for a code that is new",
+                            "desc": "Each item may also carry owner_email, owner_group (a people group's name) and deputy_email (GH #160) - absent leaves them, \"\" clears them, an address matching nobody in the company is an error. Array of {code, name, description, parent_code, is_active}. code is required; name is required for a code that is new",
                             "req": true
                         },
                         {
@@ -9196,6 +10177,24 @@
                             "name": "is_active",
                             "in": "body",
                             "desc": "true \/ false",
+                            "req": false
+                        },
+                        {
+                            "name": "owner_user_id \/ owner_email",
+                            "in": "body",
+                            "desc": "GH #160: the owner - a person, by id or email address. Must be active and in the cost centre's company. Clears any owner group. null or \"\" clears it",
+                            "req": false
+                        },
+                        {
+                            "name": "owner_group_id \/ owner_group",
+                            "in": "body",
+                            "desc": "The owner as a people group, by id or exact name (ignoring capitals) - for a budget a team shares. Clears any owner person. null or \"\" clears it",
+                            "req": false
+                        },
+                        {
+                            "name": "deputy_user_id \/ deputy_email",
+                            "in": "body",
+                            "desc": "The deputy - a person, by id or email, in the cost centre's company, not the owner. null or \"\" clears it",
                             "req": false
                         }
                     ],
@@ -12111,7 +13110,7 @@
                     "p": "\/software\/licences",
                     "perm": "software_licences.create",
                     "s": "Create a licence",
-                    "d": "app_id and licence_type are required (app validated). Currency defaults GBP, status defaults Active; dates YYYY-MM-DD; created_by is the analyst the key acts as.",
+                    "d": "app_id is required (app validated), and licence_type (how it is counted) or licence_term (how long it lasts), ideally both. A perpetual licence has no renewal: renewal_date and notice_period_days are cleared. Before 5.11.0 \"Subscription\" was a licence_type; sent that way it is still taken as licence_term subscription. Currency defaults GBP, status defaults Active; dates YYYY-MM-DD; created_by is the analyst the key acts as.",
                     "params": [
                         {
                             "name": "app_id",
@@ -12122,8 +13121,14 @@
                         {
                             "name": "licence_type",
                             "in": "body",
-                            "desc": "e.g. Per-seat subscription",
-                            "req": true
+                            "desc": "How it is counted. The app offers Per User, Per Device, Site, Concurrent, Other; other text is kept as sent. Required unless licence_term is sent",
+                            "req": false
+                        },
+                        {
+                            "name": "licence_term",
+                            "in": "body",
+                            "desc": "How long it lasts: subscription, perpetual (nothing renews) or perpetual_maintenance (owned, with maintenance such as Software Assurance renewing on renewal_date). null clears it",
+                            "req": false
                         },
                         {
                             "name": "quantity",
@@ -12158,7 +13163,8 @@
                     ],
                     "body": {
                         "app_id": 1,
-                        "licence_type": "Per-seat subscription",
+                        "licence_type": "Per User",
+                        "licence_term": "subscription",
                         "quantity": 50,
                         "renewal_date": "2027-03-31",
                         "cost": 2400,
@@ -12170,10 +13176,10 @@
                         "examples": [
                             {
                                 "title": "Minimum fields",
-                                "note": "app_id and licence_type are the only requirements — currency defaults GBP, status defaults Active.",
+                                "note": "app_id and how it is counted are enough — currency defaults GBP, status defaults Active.",
                                 "body": {
                                     "app_id": 1,
-                                    "licence_type": "Per-seat subscription"
+                                    "licence_type": "Per User"
                                 }
                             },
                             {
@@ -12181,7 +13187,8 @@
                                 "note": "A typical per-seat licence with a renewal date, cost and a custom notice period.",
                                 "body": {
                                     "app_id": 1,
-                                    "licence_type": "Per-seat subscription",
+                                    "licence_type": "Per User",
+                                    "licence_term": "subscription",
                                     "quantity": 50,
                                     "renewal_date": "2027-03-31",
                                     "cost": 2400,
@@ -12194,7 +13201,7 @@
                                 "note": "No `quantity` means unmetered — the API flags this so compliance reports show seats_available as null instead of a misleading number.",
                                 "body": {
                                     "app_id": 2,
-                                    "licence_type": "Site licence",
+                                    "licence_type": "Site",
                                     "renewal_date": "2027-01-15",
                                     "portal_url": "https:\/\/vendor.example.com\/portal",
                                     "vendor_contact": "accounts@vendor.example.com",
@@ -12216,7 +13223,7 @@
                             {
                                 "code": 422,
                                 "slug": "missing_field",
-                                "when": "`licence_type` is missing."
+                                "when": "Neither `licence_type` nor `licence_term` is sent."
                             }
                         ]
                     }
@@ -14119,6 +15126,12 @@
                             "req": false
                         },
                         {
+                            "name": "stop_after",
+                            "in": "body",
+                            "desc": "Default false. When true and this workflow runs, the workflows after it on the same trigger do not run for that event. The order itself is set in the app (Workflows -> Run order).",
+                            "req": false
+                        },
+                        {
                             "name": "company_id",
                             "in": "body",
                             "desc": "The company it runs for, or null for shared (every company). Shared needs a key that reaches every company.",
@@ -14269,7 +15282,7 @@
                             "req": true
                         },
                         {
-                            "name": "name \/ description \/ trigger_event \/ conditions \/ actions \/ is_active \/ company_id",
+                            "name": "name \/ description \/ trigger_event \/ conditions \/ actions \/ is_active \/ stop_after \/ company_id",
                             "in": "body",
                             "desc": "What to change",
                             "req": false
@@ -14814,7 +15827,7 @@
                     "p": "\/network-diagrams\/{id}",
                     "perm": "network_diagrams.read",
                     "s": "Get one diagram, fully hydrated",
-                    "d": "Everything an agent needs to understand the drawing: nodes with their CMDB object's name\/class\/effective icon\/planned flag, connectors with both endpoints' objects and the CMDB relationship verb, branding, and a layout block (canvas bounding box + pixel size per node size class). Add include_properties=true for each object's full typed CI property values.",
+                    "d": "Everything an agent needs to understand the drawing: nodes with their CMDB object's name\/class\/effective icon\/planned flag and their own look and place (colour_override, w, h, style, page_key, layer_key, group_key, article_id), connectors with both endpoints (a node's object, or a shape's shape_uid) and the CMDB relationship verb, the freestanding shapes, the pages and their layers, related_article_ids, branding, and a layout block (canvas bounding box + pixel size per node size class). Add include_properties=true for each object's full typed CI property values.",
                     "params": [
                         {
                             "name": "id",
@@ -14858,7 +15871,7 @@
                     "p": "\/network-diagrams\/{id}",
                     "perm": "network_diagrams.update",
                     "s": "Update metadata \/ replace contents",
-                    "d": "Partial metadata update (title, description, version_label, paper, branding). Sending nodes and\/or connectors switches to FULL CONTENTS REPLACE (both sets — node ids regenerate, so old connectors can't survive a node replace); for surgical edits use the node\/connector endpoints below. Historical versions are a 409 — only the current (leaf) version is editable.",
+                    "d": "Partial metadata update (title, description, version_label, paper, branding). Sending nodes and\/or connectors switches to FULL CONTENTS REPLACE (both sets — node ids regenerate, so old connectors can't survive a node replace); for surgical edits use the node\/connector endpoints below. A node's colour_override, w, h, style, page_key, layer_key, group_key and article_id are part of it: send them back as GET returned them, or the node returns to the plain look on page 0. shapes, and pages with layers, are replaced only when sent - leave them out and they are kept. A connector end may be from_shape_uid \/ to_shape_uid instead of a node. Historical versions are a 409 — only the current (leaf) version is editable.",
                     "params": [
                         {
                             "name": "id",
@@ -14867,7 +15880,7 @@
                             "req": true
                         },
                         {
-                            "name": "title \/ description \/ version_label \/ paper_size \/ paper_orientation \/ branding \/ nodes \/ connectors",
+                            "name": "title \/ description \/ version_label \/ paper_size \/ paper_orientation \/ branding \/ nodes \/ connectors \/ shapes \/ pages \/ layers",
                             "in": "body",
                             "desc": "What to change",
                             "req": false
@@ -15257,7 +16270,7 @@
                     "p": "\/network-diagrams\/{id}\/nodes\/{node_id}",
                     "perm": "network_diagrams.update",
                     "s": "Move \/ restyle a node",
-                    "d": "Partial: x, y, size, icon_override (null reverts to the class icon).",
+                    "d": "Partial: x, y, size, icon_override (null reverts to the class icon), colour_override (#rrggbb), w \/ h (20-2000), style, page_key, layer_key, group_key. null clears colour_override, w, h and style; a field not sent is left alone.",
                     "params": [
                         {
                             "name": "id",
@@ -15272,7 +16285,7 @@
                             "req": true
                         },
                         {
-                            "name": "x \/ y \/ size \/ icon_override",
+                            "name": "x \/ y \/ size \/ icon_override \/ colour_override \/ w \/ h \/ style \/ page_key \/ layer_key \/ group_key",
                             "in": "body",
                             "desc": "What to change",
                             "req": false
@@ -15360,7 +16373,7 @@
                     "p": "\/network-diagrams\/{id}\/connectors",
                     "perm": "network_diagrams.update",
                     "s": "Connect two nodes",
-                    "d": "Endpoints by from_node_id\/to_node_id or from_object_id\/to_object_id (422 if the object isn't on the diagram or is ambiguous). cmdb_relationship_id: an id, null, or \"auto\" — auto binds to the existing CMDB relationship between the two objects. An already-connected pair (either direction) is a 409 unless allow_duplicate=true.",
+                    "d": "Endpoints by from_node_id\/to_node_id or from_object_id\/to_object_id (422 if the object isn't on the diagram or is ambiguous), or a shape by from_shape_uid\/to_shape_uid (422 if no shape on the diagram has that uid; a CMDB relationship is never bound to a shape end). style: colour, width, arrowStart, arrowEnd, routing. cmdb_relationship_id: an id, null, or \"auto\" — auto binds to the existing CMDB relationship between the two objects. An already-connected pair (either direction) is a 409 unless allow_duplicate=true.",
                     "params": [
                         {
                             "name": "id",
@@ -15387,9 +16400,9 @@
                             "req": false
                         },
                         {
-                            "name": "label \/ line_style",
+                            "name": "label \/ line_style \/ style",
                             "in": "body",
-                            "desc": "Label + solid|dashed",
+                            "desc": "Label + solid|dashed|dotted + the look",
                             "req": false
                         }
                     ],
@@ -15459,7 +16472,7 @@
                     "p": "\/network-diagrams\/{id}\/connectors\/{connector_id}",
                     "perm": "network_diagrams.update",
                     "s": "Update a connector",
-                    "d": "label, line_style, cmdb_relationship_id (null clears, \"auto\" re-resolves).",
+                    "d": "label, line_style (solid, dashed, dotted), style, cmdb_relationship_id (null clears, \"auto\" re-resolves; 422 on a connector that ends on a shape).",
                     "params": [
                         {
                             "name": "id",
@@ -17265,6 +18278,35 @@
         }
     ],
     "extras": {
+        "GET \/search": {
+            "examples": [
+                {
+                    "title": "Where does a word appear?",
+                    "note": "q=invoice - counts per group and the best three records of each."
+                },
+                {
+                    "title": "Tasks only, this year, one company",
+                    "note": "q=in:tasks after:2026-01-01 company:\"Acme Ltd\" invoice&limit=50"
+                }
+            ],
+            "errors": [
+                {
+                    "code": 400,
+                    "slug": "validation",
+                    "when": "q is empty or missing."
+                },
+                {
+                    "code": 403,
+                    "slug": "forbidden",
+                    "when": "The key cannot read any kind of record Global Search covers."
+                },
+                {
+                    "code": 404,
+                    "slug": "not_found",
+                    "when": "Global Search is switched off on this installation."
+                }
+            ]
+        },
         "GET \/domains\/{id}\/endpoints": {
             "examples": [
                 {
@@ -21487,10 +22529,10 @@
             "examples": [
                 {
                     "title": "Minimum fields",
-                    "note": "app_id and licence_type are the only requirements — currency defaults GBP, status defaults Active.",
+                    "note": "app_id and how it is counted are enough — currency defaults GBP, status defaults Active.",
                     "body": {
                         "app_id": 1,
-                        "licence_type": "Per-seat subscription"
+                        "licence_type": "Per User"
                     }
                 },
                 {
@@ -21498,7 +22540,8 @@
                     "note": "A typical per-seat licence with a renewal date, cost and a custom notice period.",
                     "body": {
                         "app_id": 1,
-                        "licence_type": "Per-seat subscription",
+                        "licence_type": "Per User",
+                        "licence_term": "subscription",
                         "quantity": 50,
                         "renewal_date": "2027-03-31",
                         "cost": 2400,
@@ -21511,7 +22554,7 @@
                     "note": "No `quantity` means unmetered — the API flags this so compliance reports show seats_available as null instead of a misleading number.",
                     "body": {
                         "app_id": 2,
-                        "licence_type": "Site licence",
+                        "licence_type": "Site",
                         "renewal_date": "2027-01-15",
                         "portal_url": "https:\/\/vendor.example.com\/portal",
                         "vendor_contact": "accounts@vendor.example.com",
@@ -21533,7 +22576,7 @@
                 {
                     "code": 422,
                     "slug": "missing_field",
-                    "when": "`licence_type` is missing."
+                    "when": "Neither `licence_type` nor `licence_term` is sent."
                 }
             ]
         },

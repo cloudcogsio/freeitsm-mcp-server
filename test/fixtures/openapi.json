@@ -25,6 +25,10 @@
             "description": "Endpoints in the Getting started area."
         },
         {
+            "name": "Search",
+            "description": "Endpoints in the Search area."
+        },
+        {
             "name": "Tickets",
             "description": "Endpoints in the Tickets area."
         },
@@ -67,6 +71,10 @@
         {
             "name": "Knowledge base",
             "description": "Endpoints in the Knowledge base area."
+        },
+        {
+            "name": "Uploads",
+            "description": "Endpoints in the Uploads area."
         },
         {
             "name": "Tasks",
@@ -360,6 +368,13 @@
                                                                     }
                                                                 },
                                                                 "task_comments": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string",
+                                                                        "nullable": true
+                                                                    }
+                                                                },
+                                                                "task_history": {
                                                                     "type": "array",
                                                                     "items": {
                                                                         "type": "string",
@@ -687,6 +702,120 @@
                     },
                     "401": {
                         "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/search": {
+            "get": {
+                "tags": [
+                    "Search"
+                ],
+                "summary": "Search everything (Global Search)",
+                "operationId": "get_search",
+                "description": "Full-text search across tickets (subjects, messages, notes, attachment text), tasks, changes, problems, contracts, projects, knowledge articles and documents, in one query. Off (404) until an administrator switches Global Search on in System > Search. There is no permission of its own: each kind of record is included only if the key can read it (tickets.read, tasks.read, changes.read, problems.read, contracts.read, projects.read, knowledge.read, documents.read), internal notes only with ticket_notes.read, and only in the key's companies. Without exactly one in: the answer is data.groups - per group its total and its best three records. With exactly one in: it is a flat, ranked list (data.results, data.total, data.limit, data.offset, and data.next_offset - the offset of the next page, null on the last).",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "What to search for: words, \"exact phrases\", -excluded words, and optionally in:<group> (tickets, tasks, changes, problems, contracts, projects, knowledge, documents; repeatable), after:YYYY-MM-DD, before:YYYY-MM-DD (the record's created date, inclusive, UTC) and company:<name> (or company:\"Two Words\")"
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "With exactly one in: - records per page (1-100, default 20)"
+                    },
+                    {
+                        "name": "offset",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "With exactly one in: - records to skip (default 0)"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GlobalSearchResult"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "q is empty or missing.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key cannot read any kind of record Global Search covers.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Global Search is switched off on this installation.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1109,7 +1238,7 @@
                 ],
                 "summary": "Get one ticket",
                 "operationId": "get_tickets_id",
-                "description": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook.",
+                "description": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, participants, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook.",
                 "parameters": [
                     {
                         "name": "id",
@@ -2076,6 +2205,314 @@
                     },
                     "403": {
                         "description": "The key does not have the ticket_watchers.delete permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tickets/{id}/participants": {
+            "get": {
+                "tags": [
+                    "Ticket notes, conversation & history"
+                ],
+                "summary": "List a ticket's participants",
+                "operationId": "get_tickets_id_participants",
+                "description": "The end users copied on the ticket's emails, oldest first: the person (with whether they are still active - someone who has left stays listed but is no longer copied), their company, who added them, how (analyst or api) and when. Reply pre-fills them in Cc, and Tickets -> Settings -> General chooses which automatic emails copy them. A confidential ticket has none. GH #432.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Ticket id"
+                    }
+                ],
+                "x-permission": "ticket_participants.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TicketParticipant"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the ticket_participants.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Ticket notes, conversation & history"
+                ],
+                "summary": "Add a participant",
+                "operationId": "post_tickets_id_participants",
+                "description": "Copies a person on the ticket's emails, by user_id or by email. An address finds the person by their main or a linked address, or creates them as a new requester is created. Refused for the requester, someone who has left, one of the install's own mailbox addresses, an active analyst's address, and on a trashed or confidential ticket. 201 when added, 200 when they already were. GH #432.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Ticket id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "email": "sam@example.com"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "ticket_participants.create",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TicketParticipant"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the ticket_participants.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tickets/{id}/participants/{user_id}": {
+            "delete": {
+                "tags": [
+                    "Ticket notes, conversation & history"
+                ],
+                "summary": "Remove a participant",
+                "operationId": "delete_tickets_id_participants_user_id",
+                "description": "Stops copying a person on the ticket's emails. 404 when they were not a participant. GH #432.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Ticket id"
+                    },
+                    {
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The participant's person id"
+                    }
+                ],
+                "x-permission": "ticket_participants.delete",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TicketParticipantRemoved"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the ticket_participants.delete permission.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -12087,7 +12524,7 @@
                 ],
                 "summary": "Upload a protected inline image",
                 "operationId": "post_knowledge_articles_id_images",
-                "description": "JSON upload. The largest decoded image is chosen by an administrator in Knowledge > Settings > Images (5, 10, 20, 25 or 50 MiB; 10 MiB unless changed) - read it, and the accepted formats, from GET /knowledge/images/constraints rather than hard-coding it. base64 makes the request about a third larger than the image. PHP memory_limit and any web server or proxy body limit (nginx defaults to 1 MB) also apply, and a request over PHP post_max_size makes PHP warn on every upload; FreeITSM reports PHP's limits but never changes them. Uses the shared image extension/content whitelist (PNG, JPEG, GIF, WebP, BMP, HEIC/HEIF; no SVG), random storage names and the existing protected uploads volume. The parent article must exist and be writable before any file is stored. No unattached/public uploads. Reuse the returned url in HTML; it re-checks article access on every read for signed-in analysts and portal users; nobody signed in gets 404, even for a public article. API clients use /knowledge/images/{id}/content with their key. Each image belongs to one article; copying content to another article requires its own upload. Original images linked from thumbnails can be uploaded separately.",
+                "description": "JSON upload. The largest decoded image is chosen by an administrator in Knowledge > Settings > Images (5, 10, 20, 25 or 50 MiB; 10 MiB unless changed) - read it, and the accepted formats, from GET /knowledge/images/constraints rather than hard-coding it. base64 makes the request about a third larger than the image. PHP memory_limit and any web server or proxy body limit (nginx defaults to 1 MB) also apply, and a request over PHP post_max_size makes PHP warn on every upload; FreeITSM reports PHP's limits but never changes them. Uses the shared image extension/content whitelist (PNG, JPEG, GIF, WebP, BMP, HEIC/HEIF; no SVG), random storage names and the existing protected uploads volume. The parent article must exist and be writable before any file is stored. No unattached/public uploads. Reuse the returned url in HTML; it re-checks article access on every read for signed-in analysts and portal users; nobody signed in gets 404, even for a public article. API clients use /knowledge/images/{id}/content with their key. Each image belongs to one article; copying content to another article requires its own upload. Original images linked from thumbnails can be uploaded separately. GH #417: a picture larger than a request comfortably carries goes up in pieces instead (POST /uploads with purpose knowledge_image) and is handed over here with upload_id in place of content_base64 - the same checks then run on it, against the limit in force at the hand-over. A retry sends the same upload_id and client_reference.",
                 "parameters": [
                     {
                         "name": "id",
@@ -12105,11 +12542,20 @@
                         "application/json": {
                             "schema": {
                                 "type": "object",
-                                "required": [
-                                    "filename",
-                                    "content_base64"
-                                ],
                                 "additionalProperties": false,
+                                "oneOf": [
+                                    {
+                                        "required": [
+                                            "filename",
+                                            "content_base64"
+                                        ]
+                                    },
+                                    {
+                                        "required": [
+                                            "upload_id"
+                                        ]
+                                    }
+                                ],
                                 "properties": {
                                     "filename": {
                                         "type": "string"
@@ -12118,6 +12564,11 @@
                                         "type": "string",
                                         "format": "byte",
                                         "maxLength": 13981016
+                                    },
+                                    "upload_id": {
+                                        "type": "string",
+                                        "pattern": "^u_[0-9a-f]{32}$",
+                                        "description": "A finished upload with purpose knowledge_image. filename then defaults to the upload's."
                                     },
                                     "client_reference": {
                                         "type": "string",
@@ -12446,6 +12897,1309 @@
                     },
                     "403": {
                         "description": "The key does not have the knowledge_images.delete permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/knowledge/articles/{id}/documents": {
+            "get": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "List an article's documents",
+                "operationId": "get_knowledge_articles_id_documents",
+                "description": "GH #416. Every document in the article's Documents panel, whether or not the article's HTML links to it, newest first - metadata only (never the contents): id, article_id, kind (file, link, or files for a file kept in Files), title, description, filename, mime_type, size_bytes, sha256, external_url, show_in_help_centre (this article's setting), client_reference (the key's analyst's own reference for this article, else null), uploaded_by, uploaded_at, url and content_url. url is the address to put in the article's HTML for a file: it re-checks the signed-in analyst or portal user against THIS article on every request (portal users also need show_in_help_centre), and nobody signed in gets 404; null for a link (use external_url) and for a file in Files. API clients download with content_url. Add ?client_reference= to ask whether an upload arrived without sending it again.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    },
+                    {
+                        "name": "client_reference",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Only the document the key's analyst added to this article with this reference"
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Pagination (default 1 / 25, max per_page 100)"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Pagination (default 1 / 25, max per_page 100)"
+                    }
+                ],
+                "x-permission": "knowledge_documents.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/KnowledgeDocument"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "Add a file or a link to an article",
+                "operationId": "post_knowledge_articles_id_documents",
+                "description": "GH #416. Send multipart/form-data with a file part named file (and optional title, description, client_reference, show_in_help_centre, expected_revision), JSON with upload_id for a file sent in pieces (POST /uploads with purpose knowledge_document - any size up to the limit, past PHP's and a proxy's request limits), or JSON with external_url (and the same optional fields) for a link. A file sent either way is identified for client_reference by its name and its bytes, so a client can switch to pieces and still retry safely. The same checks and storage as the Documents panel: the article must exist and be writable by the key before any file is stored; the install's allowed file types and size limit (System > Attachments); links must be http or https. PHP's upload_max_filesize and post_max_size and any proxy body limit (nginx defaults to 1 MB) also apply to the request. Returns 201 with the document and the article's new article_revision. show_in_help_centre is false unless sent as true, and is written with the link - a restricted draft can be staged without its documents ever reaching the Help Centre; customers see a shown document only once the article is published, customer-facing and theirs. Side effects: the title is searchable at once and the text of a PDF or Office file is extracted in the background (search shows it only to people who can see the article); no AI provider sees it and the article's embedding does not change; no workflow or notification runs; the article's history records it and its revision changes. Archived articles take no new documents (409 archived). For uploads use a multipart client rather than the JSON request editor.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "external_url": {
+                                        "type": "string",
+                                        "maxLength": 2048,
+                                        "description": "http(s) URL - a link document. A file is sent as multipart/form-data instead."
+                                    },
+                                    "upload_id": {
+                                        "type": "string",
+                                        "pattern": "^u_[0-9a-f]{32}$",
+                                        "description": "GH #417: a finished upload with purpose knowledge_document - a file of any size up to the limit."
+                                    },
+                                    "title": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "show_in_help_centre": {
+                                        "type": "boolean",
+                                        "default": false
+                                    },
+                                    "client_reference": {
+                                        "type": "string",
+                                        "maxLength": 191
+                                    },
+                                    "expected_revision": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "external_url": "https://sharepoint.example.com/sites/it/network-runbook.pdf",
+                                        "title": "Network runbook",
+                                        "show_in_help_centre": false,
+                                        "client_reference": "old-kb:doc:881"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "knowledge_documents.create",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocument"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocument"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/knowledge/articles/{id}/documents/{document_id}/link": {
+            "post": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "Attach an existing document to an article",
+                "operationId": "post_knowledge_articles_id_documents_document_id_link",
+                "description": "GH #416. Attach a document that is already in FreeITSM - on another article, a project, a contract - to this article too. The key's analyst must already be able to see it. Returns 201 with the document and article_revision. show_in_help_centre is false unless sent as true; it is this article's own setting and never changes the document on another article. A document already on the article is left exactly as it is - including its Help Centre setting, and without checking expected_revision - and returns 200, so a retry is harmless. Attaching widens who can read the document to everyone who can read this article.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    },
+                    {
+                        "name": "document_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Document ID"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "show_in_help_centre": {
+                                        "type": "boolean",
+                                        "default": false
+                                    },
+                                    "expected_revision": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "show_in_help_centre": false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "knowledge_documents.create",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocument"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocument"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/knowledge/articles/{id}/documents/{document_id}": {
+            "patch": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "Change a document on an article",
+                "operationId": "patch_knowledge_articles_id_documents_document_id",
+                "description": "GH #416. Send any of title, description (null or empty clears it) and show_in_help_centre. show_in_help_centre is this article's link only: showing a document here never publishes it on another article. Title and description belong to the document itself, which every record it is attached to shows - so for a document attached anywhere else they are refused (409 document_shared, nothing written); upload a separate copy to name it differently here. Returns the document with article_revision and changed (the fields that changed; [] when the request matched what was there, in which case nothing is written and the revision does not move). Only this article's revision changes.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    },
+                    {
+                        "name": "document_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Document ID, on this article."
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "title": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "show_in_help_centre": {
+                                        "type": "boolean"
+                                    },
+                                    "expected_revision": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "show_in_help_centre": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "knowledge_documents.create",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocument"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "Take a document off an article",
+                "operationId": "delete_knowledge_articles_id_documents_document_id",
+                "description": "GH #416. Removes the link between the document and this article, not the document: one still attached to another article or record stays there, as it is. Only when that was its last link is it deleted, as in the app (document_deleted: true). Returns the article's new article_revision. A client_reference that added it is kept, so replaying that upload returns 404 instead of attaching it again.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    },
+                    {
+                        "name": "document_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Document ID, on this article."
+                    },
+                    {
+                        "name": "expected_revision",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Optional. The article's revision as last read; a stale one is 409 revision_conflict and nothing is removed"
+                    }
+                ],
+                "x-permission": "knowledge_documents.delete",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/KnowledgeDocumentRemoved"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.delete permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/knowledge/articles/{id}/documents/{document_id}/content": {
+            "get": {
+                "tags": [
+                    "Knowledge base"
+                ],
+                "summary": "Download a document on an article",
+                "operationId": "get_knowledge_articles_id_documents_document_id_content",
+                "description": "GH #416. The file itself, as an attachment - or, for a link, {kind: \"link\", external_url} (never a redirect). Needs documents.download as well as knowledge_documents.read: no key has it unless an administrator ticks it. Only a document on THIS article, which the key can read now: revoking access to the article stops the download at once, whatever else the document is attached to. Every download is logged with the key, the address and the bytes, and counted against the key's download limits (System - API - Threat protection): past the alert level administrators are told; at the limit the download is refused (429), or the key is switched off.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Article ID."
+                    },
+                    {
+                        "name": "document_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Document ID, on this article."
+                    }
+                ],
+                "x-permission": "knowledge_documents.read",
+                "x-permissions-also": [
+                    "documents.download"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "link"
+                                                    ]
+                                                },
+                                                "external_url": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_documents.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/uploads/limits": {
+            "get": {
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "Upload limits for every purpose",
+                "operationId": "get_uploads_limits",
+                "description": "GH #417. Everything a client needs so it hard-codes nothing: chunk_bytes (the largest piece this server takes - 4 MiB, or less where PHP's post_max_size is smaller; a client behind a stricter proxy simply sends smaller pieces), max_unfinished (uploads one key may have that are not handed over yet, finished or not), expires_after_hours, and for each purpose its max_bytes and accepted formats (extension and MIME types). knowledge_image follows Knowledge > Settings > Images (as GET /knowledge/images/constraints); knowledge_document follows System > Attachments. Any valid key may read it.",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UploadLimits"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/uploads": {
+            "post": {
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "Start an upload",
+                "operationId": "post_uploads",
+                "description": "GH #416 / #417. A file of any size up to its purpose's limit goes up in pieces that fit under PHP's upload_max_filesize and post_max_size and under a proxy's body limit, resumes after a dropped connection, and never sits whole in the server's memory. Start it here, send the pieces with PUT /uploads/{upload_id}?offset=N, then hand the finished upload to the record that wants it with upload_id - POST /knowledge/articles/{id}/images (purpose knowledge_image) or POST /knowledge/articles/{id}/documents (purpose knowledge_document). No permission of its own: the key needs the purpose's create permission (knowledge_images.create or knowledge_documents.create), and its analyst must be able to change Knowledge. The size and the extension are checked now, before a byte is sent; the content's real type, the limit then in force and the record's access are checked again at the hand-over. At most max_unfinished (10) uploads per key that are not handed over yet - a finished upload waiting for its hand-over counts. An upload expires 24 hours after its last piece; expired ones are deleted when the next upload starts and by the nightly API tidy-up. Returns 201 with upload_id, chunk_bytes and expires_at.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "purpose",
+                                    "filename",
+                                    "size"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "purpose": {
+                                        "type": "string",
+                                        "enum": [
+                                            "knowledge_image",
+                                            "knowledge_document"
+                                        ]
+                                    },
+                                    "filename": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255
+                                    },
+                                    "size": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "sha256": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-fA-F]{64}$",
+                                        "description": "Optional: the assembled file must match it."
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "purpose": "knowledge_document",
+                                        "filename": "Network runbook.pdf",
+                                        "size": 48318921
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permissions-also": [
+                    "knowledge_images.create",
+                    "knowledge_documents.create"
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Upload"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_images.create / knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/uploads/{upload_id}": {
+            "put": {
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "Send the next piece",
+                "operationId": "put_uploads_upload_id",
+                "description": "The piece is the raw request body (Content-Type: application/octet-stream) - not multipart and not base64, so upload_max_filesize never applies and nothing is encoded. It is streamed straight to disk. Pieces go in order: offset must equal what has arrived so far, or the answer is 409 offset_mismatch with received (and size) in error.details - a client that lost track asks GET /uploads/{upload_id}, or simply carries on from received. A piece is never written twice. Any size up to chunk_bytes is fine. The last piece brings received to size and the reply says complete: true (with the file's sha256); if a sha256 was given at the start and the file does not match it, the upload is discarded (422 sha256_mismatch). Each piece counts against the key's rate limit like any other request, and moves expires_at to 24 hours ahead. For clients that can only send GET and POST, POST with X-HTTP-Method-Override: PUT works too.",
+                "parameters": [
+                    {
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The upload_id POST /uploads returned (u_ and 32 hexadecimal characters)."
+                    },
+                    {
+                        "name": "offset",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Bytes already received - where this piece starts"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/octet-stream": {
+                            "schema": {
+                                "type": "string",
+                                "format": "binary"
+                            }
+                        }
+                    }
+                },
+                "x-permissions-also": [
+                    "knowledge_images.create",
+                    "knowledge_documents.create"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Upload"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_images.create / knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "get": {
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "How far an upload has got",
+                "operationId": "get_uploads_upload_id",
+                "description": "received, size, complete, sha256 (once complete) and expires_at - after a dropped connection, send from received. Once handed over, used says what it became (parent_id: the article, object_id: the picture or document) until it expires 24 hours after the hand-over.",
+                "parameters": [
+                    {
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The upload_id POST /uploads returned (u_ and 32 hexadecimal characters)."
+                    }
+                ],
+                "x-permissions-also": [
+                    "knowledge_images.create",
+                    "knowledge_documents.create"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Upload"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_images.create / knowledge_documents.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "Give up an upload",
+                "operationId": "delete_uploads_upload_id",
+                "description": "Throws the pieces away and frees the slot in max_unfinished. On a used upload it removes only the receipt: what it became stays, and a retry of its hand-over then answers 404.",
+                "parameters": [
+                    {
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The upload_id POST /uploads returned (u_ and 32 hexadecimal characters)."
+                    }
+                ],
+                "x-permissions-also": [
+                    "knowledge_images.create",
+                    "knowledge_documents.create"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UploadDeleted"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the knowledge_images.create / knowledge_documents.create permission.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -13516,6 +15270,195 @@
                     },
                     "422": {
                         "description": "'text' is empty.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/history": {
+            "get": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Get the history",
+                "operationId": "get_tasks_id_history",
+                "description": "What the task window's History tab shows, newest first: when it was created, status changes, who completed it, reopening, start and due date changes, analyst and team assignment, title, description, priority, estimate, tag and link changes, scheduled work, time logged and removed, comments added, skipped occurrences and successors of a repeating task, checklists attached or removed, evidence exports, company moves, checklist overrides, calendar sync and each checklist step's change. kind says which record an entry comes from (event, audit, step, or read for a comment or time entry read in from its own table). A comment is one line without its text. A description change carries no text: its detail.revision is read at GET /tasks/{id}/history/revisions/{revision}. Step entries carry the step's results and notes, so they are included only when the key also has task_checklists.read and Checklists is switched on. Up to the newest 500 entries of each of event, audit and step. GH #181, #430.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    }
+                ],
+                "x-permission": "task_history.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TaskHistoryEntry"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the task_history.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/history/revisions/{revision}": {
+            "get": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Get a description change",
+                "operationId": "get_tasks_id_history_revisions_revision",
+                "description": "The task's description before and after one change, as the History tab's View shows it. The revision id is the detail.revision of a description_changed entry from GET /tasks/{id}/history. The text is the task's description, so the key also needs tasks.read, as for GET /tasks/{id}. A revision that belongs to another task is 404. before is null when the description was empty, after when it was emptied. GH #430.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    },
+                    {
+                        "name": "revision",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The revision id, from detail.revision of a description_changed history entry"
+                    }
+                ],
+                "x-permission": "task_history.read",
+                "x-permissions-also": [
+                    "tasks.read"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TaskDescriptionRevision"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the task_history.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -26815,7 +28758,7 @@
                 ],
                 "summary": "Create a licence",
                 "operationId": "post_software_licences",
-                "description": "app_id and licence_type are required (app validated). Currency defaults GBP, status defaults Active; dates YYYY-MM-DD; created_by is the analyst the key acts as.",
+                "description": "app_id is required (app validated), and licence_type (how it is counted) or licence_term (how long it lasts), ideally both. A perpetual licence has no renewal: renewal_date and notice_period_days are cleared. Before 5.11.0 \"Subscription\" was a licence_type; sent that way it is still taken as licence_term subscription. Currency defaults GBP, status defaults Active; dates YYYY-MM-DD; created_by is the analyst the key acts as.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -26826,10 +28769,10 @@
                             "examples": {
                                 "example1": {
                                     "summary": "Minimum fields",
-                                    "description": "app_id and licence_type are the only requirements — currency defaults GBP, status defaults Active.",
+                                    "description": "app_id and how it is counted are enough — currency defaults GBP, status defaults Active.",
                                     "value": {
                                         "app_id": 1,
-                                        "licence_type": "Per-seat subscription"
+                                        "licence_type": "Per User"
                                     }
                                 },
                                 "example2": {
@@ -26837,7 +28780,8 @@
                                     "description": "A typical per-seat licence with a renewal date, cost and a custom notice period.",
                                     "value": {
                                         "app_id": 1,
-                                        "licence_type": "Per-seat subscription",
+                                        "licence_type": "Per User",
+                                        "licence_term": "subscription",
                                         "quantity": 50,
                                         "renewal_date": "2027-03-31",
                                         "cost": 2400,
@@ -26850,7 +28794,7 @@
                                     "description": "No `quantity` means unmetered — the API flags this so compliance reports show seats_available as null instead of a misleading number.",
                                     "value": {
                                         "app_id": 2,
-                                        "licence_type": "Site licence",
+                                        "licence_type": "Site",
                                         "renewal_date": "2027-01-15",
                                         "portal_url": "https://vendor.example.com/portal",
                                         "vendor_contact": "accounts@vendor.example.com",
@@ -26917,7 +28861,7 @@
                         }
                     },
                     "422": {
-                        "description": "`licence_type` is missing.",
+                        "description": "Neither `licence_type` nor `licence_term` is sent.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -31979,7 +33923,7 @@
                 ],
                 "summary": "Get one diagram, fully hydrated",
                 "operationId": "get_network_diagrams_id",
-                "description": "Everything an agent needs to understand the drawing: nodes with their CMDB object's name/class/effective icon/planned flag, connectors with both endpoints' objects and the CMDB relationship verb, branding, and a layout block (canvas bounding box + pixel size per node size class). Add include_properties=true for each object's full typed CI property values.",
+                "description": "Everything an agent needs to understand the drawing: nodes with their CMDB object's name/class/effective icon/planned flag and their own look and place (colour_override, w, h, style, page_key, layer_key, group_key, article_id), connectors with both endpoints (a node's object, or a shape's shape_uid) and the CMDB relationship verb, the freestanding shapes, the pages and their layers, related_article_ids, branding, and a layout block (canvas bounding box + pixel size per node size class). Add include_properties=true for each object's full typed CI property values.",
                 "parameters": [
                     {
                         "name": "id",
@@ -32073,7 +34017,7 @@
                 ],
                 "summary": "Update metadata / replace contents",
                 "operationId": "patch_network_diagrams_id",
-                "description": "Partial metadata update (title, description, version_label, paper, branding). Sending nodes and/or connectors switches to FULL CONTENTS REPLACE (both sets — node ids regenerate, so old connectors can't survive a node replace); for surgical edits use the node/connector endpoints below. Historical versions are a 409 — only the current (leaf) version is editable.",
+                "description": "Partial metadata update (title, description, version_label, paper, branding). Sending nodes and/or connectors switches to FULL CONTENTS REPLACE (both sets — node ids regenerate, so old connectors can't survive a node replace); for surgical edits use the node/connector endpoints below. A node's colour_override, w, h, style, page_key, layer_key, group_key and article_id are part of it: send them back as GET returned them, or the node returns to the plain look on page 0. shapes, and pages with layers, are replaced only when sent - leave them out and they are kept. A connector end may be from_shape_uid / to_shape_uid instead of a node. Historical versions are a 409 — only the current (leaf) version is editable.",
                 "parameters": [
                     {
                         "name": "id",
@@ -32876,7 +34820,7 @@
                 ],
                 "summary": "Move / restyle a node",
                 "operationId": "patch_network_diagrams_id_nodes_node_id",
-                "description": "Partial: x, y, size, icon_override (null reverts to the class icon).",
+                "description": "Partial: x, y, size, icon_override (null reverts to the class icon), colour_override (#rrggbb), w / h (20-2000), style, page_key, layer_key, group_key. null clears colour_override, w, h and style; a field not sent is left alone.",
                 "parameters": [
                     {
                         "name": "id",
@@ -33114,7 +35058,7 @@
                 ],
                 "summary": "Connect two nodes",
                 "operationId": "post_network_diagrams_id_connectors",
-                "description": "Endpoints by from_node_id/to_node_id or from_object_id/to_object_id (422 if the object isn't on the diagram or is ambiguous). cmdb_relationship_id: an id, null, or \"auto\" — auto binds to the existing CMDB relationship between the two objects. An already-connected pair (either direction) is a 409 unless allow_duplicate=true.",
+                "description": "Endpoints by from_node_id/to_node_id or from_object_id/to_object_id (422 if the object isn't on the diagram or is ambiguous), or a shape by from_shape_uid/to_shape_uid (422 if no shape on the diagram has that uid; a CMDB relationship is never bound to a shape end). style: colour, width, arrowStart, arrowEnd, routing. cmdb_relationship_id: an id, null, or \"auto\" — auto binds to the existing CMDB relationship between the two objects. An already-connected pair (either direction) is a 409 unless allow_duplicate=true.",
                 "parameters": [
                     {
                         "name": "id",
@@ -33270,7 +35214,7 @@
                 ],
                 "summary": "Update a connector",
                 "operationId": "patch_network_diagrams_id_connectors_connector_id",
-                "description": "label, line_style, cmdb_relationship_id (null clears, \"auto\" re-resolves).",
+                "description": "label, line_style (solid, dashed, dotted), style, cmdb_relationship_id (null clears, \"auto\" re-resolves; 422 on a connector that ends on a shape).",
                 "parameters": [
                     {
                         "name": "id",
@@ -37846,6 +39790,9 @@
                             "watchers": {
                                 "type": "integer"
                             },
+                            "participants": {
+                                "type": "integer"
+                            },
                             "time_entries": {
                                 "type": "integer"
                             }
@@ -41161,6 +43108,142 @@
                         "items": {
                             "$ref": "#/components/schemas/CmdbImpactRelationshipRef"
                         }
+                    },
+                    "blast_radius": {
+                        "type": "array",
+                        "description": "Everything ultimately affected, not just what is attached directly: each object once, at its shortest hop count, with how it was reached and (GH #199) its grade.",
+                        "items": {
+                            "$ref": "#/components/schemas/CmdbBlastRadiusEntry"
+                        }
+                    },
+                    "blast_radius_truncated": {
+                        "type": "boolean",
+                        "description": "True when the walk stopped at its depth or size limit - the list is then incomplete and should be said to be."
+                    },
+                    "blast_radius_grades": {
+                        "$ref": "#/components/schemas/CmdbBlastRadiusGrades"
+                    }
+                }
+            },
+            "CmdbBlastRadiusEntry": {
+                "type": "object",
+                "description": "One object in a blast radius (GET /cmdb/objects/{id}/impact).",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "class_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "via_from": {
+                        "type": "integer",
+                        "description": "The object it was reached from."
+                    },
+                    "via_kind": {
+                        "type": "string",
+                        "description": "How: a child of via_from, a relationship, or an object_ref property.",
+                        "enum": [
+                            "child",
+                            "relationship",
+                            "property"
+                        ]
+                    },
+                    "via_label": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The relationship verb or the property label; null for a child."
+                    },
+                    "via_rel_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "The relationship row, when via_kind is relationship."
+                    },
+                    "via_type_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Its relationship type."
+                    },
+                    "via_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The name of via_from."
+                    },
+                    "depth": {
+                        "type": "integer",
+                        "description": "Hops from the object asked about (1 = directly attached)."
+                    },
+                    "grade": {
+                        "type": "string",
+                        "description": "GH #199: how badly it is hit. affected unless a relationship type models redundancy or failover.",
+                        "enum": [
+                            "affected",
+                            "may_be_interrupted",
+                            "redundancy_reduced",
+                            "unknown"
+                        ]
+                    },
+                    "grade_via": {
+                        "type": "object",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CmdbBlastRadiusGradeVia"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "The path that gave the grade; null when it is plainly affected."
+                    },
+                    "unknown_via": {
+                        "type": "array",
+                        "description": "Names of objects whose state the grade depends on but the model does not know.",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "CmdbBlastRadiusGradeVia": {
+                "type": "object",
+                "description": "The path that gave a blast radius entry its grade; null when it is plainly affected.",
+                "properties": {
+                    "from": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "label": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "kind": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CmdbBlastRadiusGrades": {
+                "type": "object",
+                "description": "GH #199: whether redundancy rules were used, how many entries got each grade, and what the model does not know.",
+                "properties": {
+                    "used": {
+                        "type": "boolean",
+                        "description": "False = no relationship type models redundancy, so every entry is affected."
+                    },
+                    "counts": {
+                        "type": "object",
+                        "description": "Entries per grade: affected, may_be_interrupted, redundancy_reduced, unknown.",
+                        "additionalProperties": true
+                    },
+                    "limits": {
+                        "type": "array",
+                        "items": {
+                            "description": "A string code, or an object {code, names}."
+                        },
+                        "description": "What the model does not know when rules were used: the strings quorum, storage, capacity, placement_rules, truncated, and {code: assumed_available, names: [...]} for members assumed to be running."
                     }
                 }
             },
@@ -43982,6 +46065,289 @@
                     }
                 }
             },
+            "KnowledgeDocument": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "article_id",
+                    "kind",
+                    "title",
+                    "show_in_help_centre",
+                    "content_url"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "article_id": {
+                        "type": "integer"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "file",
+                            "link",
+                            "files"
+                        ],
+                        "description": "file = a file FreeITSM holds; link = an external URL; files = a file kept in Files, opened through Files."
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "filename": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "mime_type": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "size_bytes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "sha256": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "external_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "show_in_help_centre": {
+                        "type": "boolean",
+                        "description": "Offered to customers in the Help Centre on THIS article (once it is published, customer-facing and theirs)."
+                    },
+                    "client_reference": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The key's analyst's own reference that added it to this article; null otherwise."
+                    },
+                    "uploaded_by": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "uploaded_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "For the article's HTML: re-checks the signed-in analyst or portal user against this article on every request. Null for a link or a file in Files."
+                    },
+                    "content_url": {
+                        "type": "string"
+                    },
+                    "article_revision": {
+                        "type": "string",
+                        "description": "On a write: the article's revision after it."
+                    },
+                    "replayed": {
+                        "type": "boolean",
+                        "description": "On POST: true when client_reference returned an earlier upload."
+                    },
+                    "changed": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "title",
+                                "description",
+                                "show_in_help_centre"
+                            ]
+                        },
+                        "description": "On PATCH: what changed."
+                    }
+                }
+            },
+            "Upload": {
+                "type": "object",
+                "required": [
+                    "upload_id",
+                    "purpose",
+                    "filename",
+                    "size",
+                    "received",
+                    "complete",
+                    "chunk_bytes",
+                    "expires_at"
+                ],
+                "properties": {
+                    "upload_id": {
+                        "type": "string",
+                        "pattern": "^u_[0-9a-f]{32}$"
+                    },
+                    "purpose": {
+                        "type": "string",
+                        "enum": [
+                            "knowledge_image",
+                            "knowledge_document"
+                        ]
+                    },
+                    "filename": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "received": {
+                        "type": "integer",
+                        "description": "Bytes arrived so far: the offset of the next piece."
+                    },
+                    "complete": {
+                        "type": "boolean"
+                    },
+                    "sha256": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The assembled file's, once complete."
+                    },
+                    "chunk_bytes": {
+                        "type": "integer",
+                        "description": "The largest piece this server takes."
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "24 hours after the last piece - or after the hand-over, once used."
+                    },
+                    "used": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "What the upload became, once handed over.",
+                        "properties": {
+                            "parent_id": {
+                                "type": "integer",
+                                "description": "The article it was handed to."
+                            },
+                            "object_id": {
+                                "type": "integer",
+                                "description": "The picture or document it became."
+                            },
+                            "at": {
+                                "type": "string",
+                                "format": "date-time"
+                            }
+                        }
+                    }
+                }
+            },
+            "UploadLimits": {
+                "type": "object",
+                "required": [
+                    "chunk_bytes",
+                    "max_unfinished",
+                    "expires_after_hours",
+                    "purposes"
+                ],
+                "properties": {
+                    "chunk_bytes": {
+                        "type": "integer",
+                        "description": "4 MiB, or less where PHP's post_max_size is smaller. Any piece up to this size is fine."
+                    },
+                    "max_unfinished": {
+                        "type": "integer",
+                        "description": "Uploads one key may have that are not handed over yet, finished or not."
+                    },
+                    "expires_after_hours": {
+                        "type": "integer"
+                    },
+                    "purposes": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "required": [
+                                "max_bytes",
+                                "formats"
+                            ],
+                            "properties": {
+                                "max_bytes": {
+                                    "type": "integer"
+                                },
+                                "formats": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "extension",
+                                            "mime_types"
+                                        ],
+                                        "properties": {
+                                            "extension": {
+                                                "type": "string"
+                                            },
+                                            "mime_types": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "UploadDeleted": {
+                "type": "object",
+                "required": [
+                    "upload_id",
+                    "deleted"
+                ],
+                "properties": {
+                    "upload_id": {
+                        "type": "string"
+                    },
+                    "deleted": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "KnowledgeDocumentRemoved": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "article_id",
+                    "removed",
+                    "document_deleted",
+                    "article_revision"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "article_id": {
+                        "type": "integer"
+                    },
+                    "removed": {
+                        "type": "boolean"
+                    },
+                    "document_deleted": {
+                        "type": "boolean",
+                        "description": "True when that was its last link, so the document is deleted as in the app."
+                    },
+                    "article_revision": {
+                        "type": "string"
+                    }
+                }
+            },
             "KnowledgeImageConstraints": {
                 "type": "object",
                 "description": "GH #417: the image size limit and formats in force on this install.",
@@ -44892,8 +47258,15 @@
                         "type": "string",
                         "enum": [
                             "solid",
-                            "dashed"
+                            "dashed",
+                            "dotted"
                         ]
+                    },
+                    "style": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "GH #433: colour, width, arrowStart / arrowEnd (none, arrow, open, diamond, circle), routing (straight, elbow, curved). Null = the normal look.",
+                        "additionalProperties": true
                     }
                 }
             },
@@ -44910,15 +47283,24 @@
             },
             "NetworkConnectorEndpoint": {
                 "type": "object",
+                "description": "One end of a connector: a node (node_id, object_id, object_name) or, since GH #433, a shape (shape_uid). The other fields are null.",
                 "properties": {
                     "node_id": {
-                        "type": "integer"
+                        "type": "integer",
+                        "nullable": true
                     },
                     "object_id": {
-                        "type": "integer"
+                        "type": "integer",
+                        "nullable": true
                     },
                     "object_name": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "shape_uid": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "GH #433: the uid of the shape this end is on."
                     }
                 }
             },
@@ -44947,6 +47329,31 @@
                                 "type": "array",
                                 "items": {
                                     "$ref": "#/components/schemas/NetworkConnector"
+                                }
+                            },
+                            "shapes": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/NetworkShape"
+                                }
+                            },
+                            "pages": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/NetworkPage"
+                                }
+                            },
+                            "layers": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/NetworkLayer"
+                                }
+                            },
+                            "related_article_ids": {
+                                "type": "array",
+                                "description": "GH #433: Knowledge articles related to the whole diagram (ids only).",
+                                "items": {
+                                    "type": "integer"
                                 }
                             },
                             "layout": {
@@ -45317,6 +47724,34 @@
                     }
                 }
             },
+            "NetworkLayer": {
+                "type": "object",
+                "description": "GH #433: one layer of one page.",
+                "properties": {
+                    "page_key": {
+                        "type": "integer"
+                    },
+                    "layer_key": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "sort": {
+                        "type": "integer"
+                    },
+                    "visible": {
+                        "type": "boolean"
+                    },
+                    "locked": {
+                        "type": "boolean"
+                    },
+                    "is_background": {
+                        "type": "boolean",
+                        "description": "The background layer of its page (discussion #434): at most one per page, kept at the bottom. Its picture is an icon shape on it."
+                    }
+                }
+            },
             "NetworkLayout": {
                 "type": "object",
                 "properties": {
@@ -45386,6 +47821,45 @@
                     "icon_override": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "colour_override": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "GH #433: the node's own colour, #rrggbb. Null = the class look."
+                    },
+                    "w": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "GH #433: box width in px (20-2000). Null = automatic."
+                    },
+                    "h": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "GH #433: box height in px (20-2000). Null = automatic."
+                    },
+                    "style": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "GH #433: the look - fill, fillColour, strokeColour, strokeWidth, opacity, shadow, rounded, font, fontSize, fontColour, bold, italic, underline, align, valign. Null = the normal look.",
+                        "additionalProperties": true
+                    },
+                    "page_key": {
+                        "type": "integer",
+                        "description": "GH #433: which page (see pages) the node is on."
+                    },
+                    "layer_key": {
+                        "type": "integer",
+                        "description": "GH #433: which layer of that page."
+                    },
+                    "group_key": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "GH #433: items with the same group_key move and select together."
+                    },
+                    "article_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "GH #433: a Knowledge article the node links to (id only)."
                     },
                     "object": {
                         "$ref": "#/components/schemas/NetworkNodeObject"
@@ -45498,6 +47972,21 @@
                     }
                 }
             },
+            "NetworkPage": {
+                "type": "object",
+                "description": "GH #433: one page (tab) of a diagram.",
+                "properties": {
+                    "page_key": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "sort": {
+                        "type": "integer"
+                    }
+                }
+            },
             "NetworkPaper": {
                 "type": "object",
                 "description": "Print layout. Both fields null = no paper overlay in the editor.",
@@ -45540,6 +48029,75 @@
                     },
                     "inverse_verb": {
                         "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
+            "NetworkShape": {
+                "type": "object",
+                "description": "GH #433: a freestanding shape, imported icon or picture. Send the list back unchanged in a full-replace PATCH to keep it.",
+                "properties": {
+                    "uid": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Stable id a connector end names (from_shape_uid / to_shape_uid)."
+                    },
+                    "shape_type": {
+                        "type": "string",
+                        "description": "A key of the shape library (rectangle, cloud, ...), or icon."
+                    },
+                    "x": {
+                        "type": "integer"
+                    },
+                    "y": {
+                        "type": "integer"
+                    },
+                    "w": {
+                        "type": "integer"
+                    },
+                    "h": {
+                        "type": "integer"
+                    },
+                    "rotation": {
+                        "type": "integer"
+                    },
+                    "text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "style": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "GH #433: the look - fill, fillColour, strokeColour, strokeWidth, opacity, shadow, rounded, font, fontSize, fontColour, bold, italic, underline, align, valign. Null = the normal look.",
+                        "additionalProperties": true
+                    },
+                    "layer": {
+                        "type": "string",
+                        "description": "back = behind nodes, front = in front of them.",
+                        "enum": [
+                            "back",
+                            "front"
+                        ]
+                    },
+                    "z": {
+                        "type": "integer"
+                    },
+                    "icon_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "page_key": {
+                        "type": "integer"
+                    },
+                    "layer_key": {
+                        "type": "integer"
+                    },
+                    "group_key": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "article_id": {
+                        "type": "integer",
                         "nullable": true
                     }
                 }
@@ -45601,6 +48159,147 @@
                         "type": "integer",
                         "nullable": true,
                         "description": "Only set for kind='relationship'."
+                    }
+                }
+            },
+            "GlobalSearchRecord": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "description": "ticket, task, change, problem, contract, project, kb_article or document."
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Ticket, problem or contract number, where the record has one."
+                    },
+                    "company_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "company_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "When the record was created (UTC)."
+                    },
+                    "link": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Where it opens in FreeITSM, relative to the installation address."
+                    },
+                    "snippet": {
+                        "type": "string",
+                        "description": "Plain text around the best match. Escape it before showing it as HTML."
+                    },
+                    "matched": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "What matched: ticket, email, note, attachment, or the record type."
+                    },
+                    "internal": {
+                        "type": "boolean",
+                        "description": "The best match is an internal note."
+                    }
+                }
+            },
+            "GlobalSearchResult": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "description": "False when nothing searchable was typed or the index is missing - see reason."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "no_usable_terms or not_ready."
+                    },
+                    "notices": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "unknown_module:<x>, bad_date:<key>:<value>, company_not_found."
+                    },
+                    "dropped": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Words too short for the database to search."
+                    },
+                    "min_length": {
+                        "type": "integer"
+                    },
+                    "terms": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The words and phrases searched for, for highlighting."
+                    },
+                    "single_company": {
+                        "type": "boolean"
+                    },
+                    "groups": {
+                        "type": "array",
+                        "description": "Without exactly one in: - per group, its total and best records.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "group": {
+                                    "type": "string"
+                                },
+                                "total": {
+                                    "type": "integer"
+                                },
+                                "results": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/GlobalSearchRecord"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "group": {
+                        "type": "string",
+                        "description": "With exactly one in: - that group."
+                    },
+                    "total": {
+                        "type": "integer",
+                        "description": "With exactly one in: - every matching record."
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlobalSearchRecord"
+                        },
+                        "description": "With exactly one in: - this page."
+                    },
+                    "limit": {
+                        "type": "integer"
+                    },
+                    "offset": {
+                        "type": "integer"
+                    },
+                    "next_offset": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "With exactly one in: - the offset of the next page; null on the last page."
                     }
                 }
             },
@@ -46400,6 +49099,16 @@
                     "licence_type": {
                         "type": "string"
                     },
+                    "licence_term": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "subscription",
+                            "perpetual",
+                            "perpetual_maintenance"
+                        ],
+                        "description": "How long it lasts (5.11.0). licence_type is how it is counted. Null = not said."
+                    },
                     "quantity": {
                         "type": "integer",
                         "nullable": true
@@ -46454,6 +49163,16 @@
                     },
                     "licence_type": {
                         "type": "string"
+                    },
+                    "licence_term": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "subscription",
+                            "perpetual",
+                            "perpetual_maintenance"
+                        ],
+                        "description": "How long it lasts (5.11.0). licence_type is how it is counted. Null = not said."
                     },
                     "licence_key": {
                         "type": "string",
@@ -47671,6 +50390,107 @@
                     }
                 }
             },
+            "TaskHistoryEntry": {
+                "type": "object",
+                "required": [
+                    "at",
+                    "kind",
+                    "type",
+                    "who",
+                    "actor_kind",
+                    "from",
+                    "to",
+                    "detail",
+                    "job_run_id"
+                ],
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "When it happened (UTC)."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "event",
+                            "audit",
+                            "step",
+                            "read"
+                        ],
+                        "description": "event: the task's own record (#181). audit: the older field log (company moves, checklist overrides, calendar sync). step: a checklist step changed - only for a key that also has task_checklists.read, while Checklists is on. read: a comment or time entry read in from its own table (GH #430) - a comment is one line without its text; a time entry logged before its time_logged event was kept has detail.as_now = true."
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "For an event, what happened (created, status_changed, completed, reopened, due_date_changed, start_date_changed, assigned, team_assigned, skipped, successor, checklist_attached, checklist_removed, evidence_exported, removed; from GH #430 also title_changed, description_changed, estimate_changed, priority_changed, linked, unlinked, work_scheduled, tags_changed, time_logged, time_removed). For an audit entry, the field. For a step, the action. For a read entry, comment_added or time_logged."
+                    },
+                    "who": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Who did it, by name; null for the system."
+                    },
+                    "actor_kind": {
+                        "type": "string",
+                        "description": "analyst, api, portal, workflow or system (an audit entry can also carry its source, such as app)."
+                    },
+                    "from": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The value before, where there is one."
+                    },
+                    "to": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The value after, where there is one."
+                    },
+                    "detail": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "Anything else kept with the entry; empty when there is nothing. A description_changed event has no from / to: detail.revision is the id to read at GET /tasks/{id}/history/revisions/{revision}."
+                    },
+                    "job_run_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "The background job run that did it, for an event made by the system."
+                    }
+                }
+            },
+            "TaskDescriptionRevision": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "at",
+                    "who",
+                    "before",
+                    "after"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "When the description was changed (UTC)."
+                    },
+                    "who": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Who changed it, by name; null for the system or a workflow."
+                    },
+                    "before": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The description before; null when it was empty."
+                    },
+                    "after": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The description after; null when it was emptied."
+                    }
+                }
+            },
             "TaskComment": {
                 "type": "object",
                 "required": [
@@ -48529,6 +51349,80 @@
                     }
                 }
             },
+            "TicketParticipant": {
+                "type": "object",
+                "description": "An end user copied on the emails of a ticket (GH #432).",
+                "properties": {
+                    "person": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "email": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "is_active": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "company": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "nullable": true
+                    },
+                    "added_by": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "nullable": true
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "analyst",
+                            "api"
+                        ]
+                    },
+                    "added_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                }
+            },
+            "TicketParticipantRemoved": {
+                "type": "object",
+                "properties": {
+                    "ticket_id": {
+                        "type": "integer"
+                    },
+                    "user_id": {
+                        "type": "integer"
+                    },
+                    "removed": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "TicketNote": {
                 "type": "object",
                 "properties": {
@@ -48818,6 +51712,14 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "run_order": {
+                        "type": "integer",
+                        "description": "Its place in the run order on its trigger (Workflows -> Run order). 0 = not placed yet: runs after the placed ones, oldest first. Set the order in the app."
+                    },
+                    "stop_after": {
+                        "type": "boolean",
+                        "description": "When this workflow runs (its conditions match), the workflows after it on the same trigger do not run for that event; their run log says which one stopped them."
                     },
                     "created_by": {
                         "type": "object",
@@ -49286,6 +52188,14 @@
                     },
                     "is_active": {
                         "type": "boolean"
+                    },
+                    "run_order": {
+                        "type": "integer",
+                        "description": "Its place in the run order on its trigger (Workflows -> Run order). 0 = not placed yet: runs after the placed ones, oldest first. Set the order in the app."
+                    },
+                    "stop_after": {
+                        "type": "boolean",
+                        "description": "When this workflow runs (its conditions match), the workflows after it on the same trigger do not run for that event; their run log says which one stopped them."
                     },
                     "created_by": {
                         "type": "object",
@@ -50119,6 +53029,28 @@
                         "type": "string",
                         "nullable": true,
                         "description": "#282. How a split was entered: percent or amount. The shares are always stored as percentages."
+                    },
+                    "task_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "The top-level task of this project the line is a cost of; null = a cost of the project as a whole. Send it on POST/PATCH (null or 0 for none); leave it out to keep the line as it is. A task that leaves the project leaves its costs behind, as costs of the whole project."
+                    },
+                    "task": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The task named by task_id: id, title and stage_id (its stage, or null). Read only.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "title": {
+                                "type": "string"
+                            },
+                            "stage_id": {
+                                "type": "integer",
+                                "nullable": true
+                            }
+                        }
                     }
                 }
             },
@@ -50476,6 +53408,64 @@
                     },
                     "child_count": {
                         "type": "integer"
+                    },
+                    "owner": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "GH #160: who answers for it, when a person. null when there is none, or the owner is a people group.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "email": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "active": {
+                                "type": "boolean",
+                                "description": "false: the person has since been deactivated - kept and flagged, not removed."
+                            }
+                        }
+                    },
+                    "owner_group": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The owner as a people group, when a team shares the budget. null otherwise.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "deputy": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "Covers for the owner. null when there is none.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "email": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "active": {
+                                "type": "boolean",
+                                "description": "false: the person has since been deactivated - kept and flagged, not removed."
+                            }
+                        }
                     },
                     "created_at": {
                         "type": "string",

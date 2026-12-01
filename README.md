@@ -163,7 +163,7 @@ Dedicated tools (each appears only if the key has the permission it needs):
 | Tool | Endpoint(s) |
 |---|---|
 | `freeitsm_whoami` | `GET /ping` - the key's analyst, companies, permissions |
-| `freeitsm_search_tickets`, `freeitsm_get_ticket` | `GET /tickets`, `/tickets/{id}` (+ notes, thread, SLA, time, audit, watchers, forms, checklists, attachments) |
+| `freeitsm_search_tickets`, `freeitsm_get_ticket` | `GET /tickets`, `/tickets/{id}` (+ notes, thread, SLA, time, audit, watchers, participants, forms, checklists, attachments) |
 | `freeitsm_create_ticket`, `freeitsm_update_ticket` | `POST /tickets`, `PATCH /tickets/{id}` |
 | `freeitsm_add_ticket_note`, `freeitsm_log_time` | `POST /tickets/{id}/notes`, `/time-entries` |
 | `freeitsm_search_knowledge`, `freeitsm_get_article` | `GET /knowledge/articles[/{id}]` |
