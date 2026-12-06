@@ -49,6 +49,22 @@ if (tools.some((t) => t.name === "freeitsm_reference_data")) {
   console.error("reference_data ok");
 }
 
+/** Search with `search`, then open the first record found with `get` and its parts (ids come from the list, never guessed). */
+async function searchThenGet(search: string, get: string, include: string[]) {
+  if (!tools.some((t) => t.name === search)) return;
+  const list = await client.callTool({ name: search, arguments: { per_page: 1 } });
+  assert.ok(!list.isError, textOf(list));
+  const id = Number(/"id": (\d+)/.exec(textOf(list))?.[1]);
+  if (!id || !tools.some((t) => t.name === get)) return console.error(`${search} ok (nothing to open)`);
+  const r = await client.callTool({ name: get, arguments: { id, include } });
+  assert.ok(!r.isError, textOf(r));
+  for (const part of include) assert.match(textOf(r), new RegExp(`"${part}":`), `${get} part ${part}`);
+  const unavailable = include.filter((part) => new RegExp(`"${part}": "unavailable`).test(textOf(r)));
+  console.error(`${search} + ${get} ${include.join(",")} ok${unavailable.length ? ` (unavailable: ${unavailable.join(",")})` : ""}`);
+}
+await searchThenGet("freeitsm_search_changes", "freeitsm_get_change", ["impact"]);
+await searchThenGet("freeitsm_search_tasks", "freeitsm_get_task", ["links", "history", "forms", "checklists"]);
+
 const bad = await client.callTool({ name: "freeitsm_api_get", arguments: { path: "/no-such-thing" } });
 assert.equal(bad.isError, true, "an unknown path must be a tool error");
 

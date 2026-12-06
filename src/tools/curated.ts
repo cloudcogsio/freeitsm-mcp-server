@@ -11,22 +11,8 @@ import type { HttpMethod, Query } from "../api.js";
 import { call, permitted, type Deps } from "../context.js";
 import { render, text } from "../format.js";
 import { canUploadInPieces, discardUpload, SINGLE_REQUEST_MAX_BYTES, uploadInPieces, type UploadPurpose } from "../uploads.js";
-
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
-const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
-const UPDATE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } as const;
-
-const id = (what: string) => z.number().int().positive().describe(`${what} id`);
-const page = {
-  page: z.number().int().min(1).default(1).describe("Page number, from 1"),
-  per_page: z.number().int().min(1).max(100).default(25).describe("Results per page (max 100)"),
-};
-const state = z.enum(["open", "closed", "all"]).optional().describe("Open, closed or all (default all)");
-const isoDate = (what: string) => z.string().optional().describe(`${what}, ISO 8601 e.g. 2026-11-01T00:00:00Z`);
-// Scheduled work (ticket work start, change work window) is local wall-clock time:
-// FreeITSM 5.5+ refuses a Z or offset; older installs accept the same form.
-const WALL_CLOCK = "local wall-clock time YYYY-MM-DDTHH:MM:SS, no Z or offset";
-const wallClock = (what: string) => z.string().optional().describe(`${what}, ${WALL_CLOCK}, e.g. 2026-11-01T00:00:00`);
+import { CREATE, defined, getWithParts, id, includeField, isoDate, page, READ, state, UPDATE, WALL_CLOCK, wallClock, type Parts } from "./common.js";
+import { registerTaskTools } from "./tasks.js";
 
 /**
  * The real path of a file the upload tool may read: it must exist inside the
@@ -143,11 +129,6 @@ async function addDocument(
 
 const externalUrl = z.string().url().optional().describe("Link to a document held elsewhere (instead of a file)");
 
-/** Drop undefined so only the fields the model set are sent (PATCH semantics). */
-function defined<T extends Record<string, unknown>>(obj: T): Partial<T> {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
-}
-
 export function registerCuratedTools(server: McpServer, deps: Deps): void {
   const can = (method: HttpMethod, template: string) => !!permitted(deps, method, template);
 
@@ -208,7 +189,7 @@ Examples:
   }
 
   if (can("GET", "/tickets/{id}")) {
-    const extras = {
+    const extras: Parts = {
       notes: "/tickets/{id}/notes",
       thread: "/tickets/{id}/thread",
       sla: "/tickets/{id}/sla",
@@ -219,8 +200,7 @@ Examples:
       forms: "/tickets/{id}/forms",
       checklists: "/tickets/{id}/checklists",
       attachments: "/tickets/{id}/attachments",
-    } as const;
-    type Extra = keyof typeof extras;
+    };
     server.registerTool(
       "freeitsm_get_ticket",
       {
@@ -230,34 +210,21 @@ Parts the key may not read are reported as unavailable rather than failing the w
 To answer a checklist step, use freeitsm_api_write with PATCH /tickets/{id}/checklists/steps/{step_id}.`,
         inputSchema: z.strictObject({
           id: id("Ticket"),
-          include: z
-            .array(z.enum(Object.keys(extras) as [Extra, ...Extra[]]))
-            .default([])
-            .describe("Extra parts to fetch: notes, thread, sla, time_entries, audit, watchers, participants, forms, checklists, attachments"),
+          include: includeField(extras),
         }),
         annotations: READ,
       },
-      async ({ id: ticketId, include }, ctx) => {
-        const signal = ctx.mcpReq.signal;
-        const base = await call(deps, "GET", `/tickets/${ticketId}`, { signal });
-        const result: Record<string, unknown> = { ticket: base.kind === "json" ? base.data : null };
-        await Promise.all(
-          [...new Set(include)].map(async (part) => {
-            const template = extras[part];
-            if (!can("GET", template)) {
-              result[part] = "unavailable: this key may not read it";
-              return;
-            }
-            try {
-              const res = await call(deps, "GET", template.replace("{id}", String(ticketId)), { query: { per_page: 100 }, signal });
-              result[part] = res.kind === "json" ? res.data : null;
-            } catch (e) {
-              result[part] = `unavailable: ${(e as Error).message}`;
-            }
-          }),
-        );
-        return render({ kind: "json", status: 200, data: result, raw: result }, `Ticket ${ticketId}`);
-      },
+      async ({ id: ticketId, include }, ctx) =>
+        getWithParts(deps, {
+          key: "ticket",
+          path: `/tickets/${ticketId}`,
+          label: `Ticket ${ticketId}`,
+          parts: extras,
+          include,
+          id: ticketId,
+          query: { per_page: 100 },
+          signal: ctx.mcpReq.signal,
+        }),
     );
   }
 
@@ -439,15 +406,27 @@ Examples:
   }
 
   if (can("GET", "/changes/{id}")) {
+    const changeParts: Parts = { impact: "/changes/{id}/configuration-items" };
     server.registerTool(
       "freeitsm_get_change",
       {
         title: "Get a change",
-        description: "Get one change in full: plans, risk evaluation, schedule, approval round, attachments list and linked problems.",
-        inputSchema: z.strictObject({ id: id("Change") }),
+        description: `Get one change in full: plans, risk evaluation, schedule, approval round, attachments list, linked problems and linked configuration items.
+include=["impact"] adds what the change could affect: its configuration items, the others that depend on them in the CMDB (could_affect), and other changes whose work window overlaps (overlapping_changes) - use it when reviewing a change's risk or scheduling.
+To link or unlink a configuration item, use freeitsm_api_write with POST /changes/{id}/configuration-items {"cmdb_object_id": N} or DELETE /changes/{id}/configuration-items/{cmdb_object_id}.`,
+        inputSchema: z.strictObject({ id: id("Change"), include: includeField(changeParts) }),
         annotations: READ,
       },
-      async ({ id: changeId }, ctx) => render(await call(deps, "GET", `/changes/${changeId}`, { signal: ctx.mcpReq.signal }), `Change ${changeId}`),
+      async ({ id: changeId, include }, ctx) =>
+        getWithParts(deps, {
+          key: "change",
+          path: `/changes/${changeId}`,
+          label: `Change ${changeId}`,
+          parts: changeParts,
+          include,
+          id: changeId,
+          signal: ctx.mcpReq.signal,
+        }),
     );
   }
 
@@ -482,6 +461,8 @@ Only upload what the user asked for. Does not change the change's status or appr
       },
     );
   }
+
+  registerTaskTools(server, deps);
 
   // ---------------------------------------------------------------- projects
   if (can("POST", "/projects/{id}/documents")) {
