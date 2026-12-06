@@ -8844,6 +8844,321 @@
                 }
             }
         },
+        "/changes/{id}/configuration-items": {
+            "get": {
+                "tags": [
+                    "Changes"
+                ],
+                "summary": "Configuration items",
+                "operationId": "get_changes_id_configuration_items",
+                "description": "The CIs this change touches, what else they could affect (the union of their blast radius, minus the linked CIs) and other open changes working on the same CIs in an overlapping work window. ready is false before Database Verification.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Change id"
+                    }
+                ],
+                "x-permission": "changes.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ChangeConfigurationItems"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the changes.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Changes"
+                ],
+                "summary": "Link a configuration item",
+                "operationId": "post_changes_id_configuration_items",
+                "description": "Links a CI to this change. The CI must be in the same company as the change; already linked -> 409. Recorded in the change's audit.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Change id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "cmdb_object_id"
+                                ],
+                                "properties": {
+                                    "cmdb_object_id": {
+                                        "type": "integer",
+                                        "description": "The CI to link - in the same company as the change"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "cmdb_object_id": 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "changes.update",
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ChangeCiLinkResult"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the changes.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/changes/{id}/configuration-items/{cmdb_object_id}": {
+            "delete": {
+                "tags": [
+                    "Changes"
+                ],
+                "summary": "Unlink a configuration item",
+                "operationId": "delete_changes_id_configuration_items_cmdb_object_id",
+                "description": "Unlinks a CI from this change; 404 if it was not linked. Recorded in the change's audit.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Change id"
+                    },
+                    {
+                        "name": "cmdb_object_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The CI to unlink"
+                    }
+                ],
+                "x-permission": "changes.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ChangeCiLinkResult"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the changes.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/changes/{id}/attachments": {
             "get": {
                 "tags": [
@@ -15077,6 +15392,563 @@
                 }
             }
         },
+        "/tasks/{id}/clone": {
+            "post": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Clone a task",
+                "operationId": "post_tasks_id_clone",
+                "description": "A fresh copy of a top-level task, in the default status, linked \"cloned_from\" the original: title, description, priority, assignee (if still active), team, dates, estimate, tags, its ticket / change / contract, project and stage, and its subtasks as fresh open steps. Comments, time, history, forms, files, other links, the repeat and the contractor are not copied. A subtask cannot be cloned on its own (422).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "tasks.create",
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Task"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the tasks.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/links": {
+            "get": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Linked tasks",
+                "operationId": "get_tasks_id_links",
+                "description": "The tasks this one is linked to, each read from this task: relates, waits_for / blocks, duplicates / duplicated, causes / caused_by, cloned_from / cloned_to. Only tasks the key can reach.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    }
+                ],
+                "x-permission": "tasks.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TaskLink"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the tasks.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Link a task",
+                "operationId": "post_tasks_id_links",
+                "description": "Links another task in the same company. kind is read from the task in the path (\"waits_for\" task_id). A loop of waits for, a link to itself or a link that already exists is refused. Recorded in both tasks' history.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "task_id",
+                                    "kind"
+                                ],
+                                "properties": {
+                                    "task_id": {
+                                        "type": "integer",
+                                        "description": "The other task - in the same company"
+                                    },
+                                    "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                            "relates",
+                                            "waits_for",
+                                            "blocks",
+                                            "duplicates",
+                                            "duplicated",
+                                            "causes",
+                                            "caused_by",
+                                            "cloned_from",
+                                            "cloned_to"
+                                        ],
+                                        "description": "Read from the task in the path: it waits for / duplicates / causes... task_id"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "task_id": 2,
+                                        "kind": "waits_for"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "tasks.update",
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TaskLink"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the tasks.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/links/{link_id}": {
+            "delete": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Remove a link",
+                "operationId": "delete_tasks_id_links_link_id",
+                "description": "Removes a link whose via is \"link\" (relates, duplicates, causes, clones), by its id from the list. Recorded in both tasks' history.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    },
+                    {
+                        "name": "link_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The link id from the list"
+                    }
+                ],
+                "x-permission": "tasks.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TaskLink"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the tasks.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/dependencies/{dependency_id}": {
+            "delete": {
+                "tags": [
+                    "Tasks"
+                ],
+                "summary": "Remove a waits-for link",
+                "operationId": "delete_tasks_id_dependencies_dependency_id",
+                "description": "Removes a \"waits for / blocks\" link (via \"dependency\" - the same dependencies Projects use), by its id from the list.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Task id"
+                    },
+                    {
+                        "name": "dependency_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The dependency id from the list"
+                    }
+                ],
+                "x-permission": "tasks.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TaskLink"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the tasks.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/tasks/{id}/comments": {
             "get": {
                 "tags": [
@@ -16729,6 +17601,186 @@
                     },
                     "403": {
                         "description": "The key does not have the cmdb_objects.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cmdb/objects/{id}/history": {
+            "get": {
+                "tags": [
+                    "CMDB"
+                ],
+                "summary": "Change history",
+                "operationId": "get_cmdb_objects_id_history",
+                "description": "Every change to the object, newest first: created, deleted, name, parent, planned, retired, property and relationship changes, who made each and from where (app, api, discovery, assistant, workflow). Works for a deleted object too. Other objects are named only within the key's companies.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Object id"
+                    }
+                ],
+                "x-permission": "cmdb_objects.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CmdbHistoryEntry"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the cmdb_objects.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cmdb/objects/{id}/changes": {
+            "get": {
+                "tags": [
+                    "CMDB"
+                ],
+                "summary": "Linked changes",
+                "operationId": "get_cmdb_objects_id_changes",
+                "description": "The changes this CI is linked to, open ones first, each with its status and work window - scoped to the key's companies. Link and unlink from the change: POST / DELETE /changes/{id}/configuration-items.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Object id"
+                    }
+                ],
+                "x-permission": "changes.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CmdbLinkedChange"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the changes.read permission.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -31259,6 +32311,164 @@
                 }
             }
         },
+        "/access-changes/{id}/result": {
+            "post": {
+                "tags": [
+                    "Forms"
+                ],
+                "summary": "Report an access change",
+                "operationId": "post_access_changes_id_result",
+                "description": "An access service whose group is changed \"through a workflow\" fires the trigger \"Access change approved\" (GH #505) with the change id and access_change.report_to. The other system - Okta, Google Workspace, an in-house script - reports back here once it has added or removed the person: done finishes the change and the person's access; failed shows the reason on the service and tells the people who look after access. Only a change waiting (or failed, to correct it) takes a report.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The access change id (access_change.id in the trigger)"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "result"
+                                ],
+                                "properties": {
+                                    "result": {
+                                        "type": "string",
+                                        "enum": [
+                                            "done",
+                                            "failed"
+                                        ]
+                                    },
+                                    "message": {
+                                        "type": "string",
+                                        "description": "What the other system did or why it failed - shown on the access service (up to 900 characters)"
+                                    }
+                                }
+                            },
+                            "examples": {
+                                "example1": {
+                                    "value": {
+                                        "result": "done",
+                                        "message": "Added to finance-share in Okta"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-permission": "access_changes.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "state": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "done",
+                                                        "failed"
+                                                    ]
+                                                },
+                                                "grant_state": {
+                                                    "type": "string",
+                                                    "description": "The person's access now: active / removed when done, failed when failed, adding / removing while other groups are still on their way"
+                                                }
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the access_changes.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/forms": {
             "get": {
                 "tags": [
@@ -42876,6 +44086,25 @@
                         "items": {
                             "$ref": "#/components/schemas/ChangeLinkedProblem"
                         }
+                    },
+                    "configuration_items": {
+                        "type": "array",
+                        "description": "The CMDB objects this change works on. What else they could affect: GET /changes/{id}/configuration-items.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "class_name": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -43303,6 +44532,252 @@
                     }
                 }
             },
+            "TaskLink": {
+                "type": "object",
+                "description": "A link between two tasks, read from the task in the path.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "The link's id - DELETE /tasks/{id}/links/{id} or /tasks/{id}/dependencies/{id}, by via"
+                    },
+                    "via": {
+                        "type": "string",
+                        "enum": [
+                            "link",
+                            "dependency"
+                        ],
+                        "description": "dependency for waits_for / blocks (shared with Projects), link for the rest"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "relates",
+                            "waits_for",
+                            "blocks",
+                            "duplicates",
+                            "duplicated",
+                            "causes",
+                            "caused_by",
+                            "cloned_from",
+                            "cloned_to"
+                        ]
+                    },
+                    "task": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "title": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "is_closed": {
+                                "type": "boolean"
+                            }
+                        }
+                    }
+                }
+            },
+            "CmdbLinkedChange": {
+                "type": "object",
+                "description": "A change a CMDB object is linked to, scoped to the API key's companies.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "change_number": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_closed": {
+                        "type": "boolean"
+                    },
+                    "work_start_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "work_end_at": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
+            "ChangeConfigurationItems": {
+                "type": "object",
+                "description": "The CIs a change touches, what else they could affect (their blast radius, minus the linked CIs), and other open changes on the same CIs with an overlapping work window.",
+                "properties": {
+                    "ready": {
+                        "type": "boolean",
+                        "description": "False before Database Verification has made the link table"
+                    },
+                    "configuration_items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "class_name": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "retired": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    },
+                    "could_affect": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "class_name": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    },
+                    "overlapping_changes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "change_number": {
+                                    "type": "string"
+                                },
+                                "title": {
+                                    "type": "string"
+                                },
+                                "work_start_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "work_end_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "ChangeCiLinkResult": {
+                "type": "object",
+                "properties": {
+                    "change_id": {
+                        "type": "integer"
+                    },
+                    "cmdb_object_id": {
+                        "type": "integer"
+                    },
+                    "linked": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "CmdbHistoryEntry": {
+                "type": "object",
+                "description": "One change to a CMDB object. kind: created, deleted, name, parent, planned, property, relationship. Other CIs are named only within the API key's companies; a CI since deleted, or not visible, has a null name.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "created",
+                            "deleted",
+                            "name",
+                            "parent",
+                            "planned",
+                            "retired",
+                            "property",
+                            "relationship"
+                        ]
+                    },
+                    "when": {
+                        "type": "string",
+                        "description": "UTC, Y-m-d H:i:s"
+                    },
+                    "who": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The person, API key, workflow or discovery source that made the change"
+                    },
+                    "who_kind": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "app",
+                            "api",
+                            "discovery",
+                            "assistant",
+                            "workflow",
+                            "system"
+                        ]
+                    },
+                    "field": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The property key (property), the relationship type id (relationship), or the class name (deleted)"
+                    },
+                    "label": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The property's current label"
+                    },
+                    "old": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "new": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "For relationship: added or removed. For deleted: how many descendants went with it"
+                    },
+                    "verb": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "relationship only: the verb as read from this CI"
+                    },
+                    "other_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "other_name": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
             "CmdbLinkedTicket": {
                 "type": "object",
                 "description": "A ticket linked to a CMDB object, scoped to the API key's companies.",
@@ -43360,6 +44835,15 @@
                     "is_planned": {
                         "type": "boolean",
                         "description": "True for a staged/not-yet-live CI."
+                    },
+                    "retired": {
+                        "type": "boolean",
+                        "description": "True when the CI has left service: kept with everything about it, but out of lists, pickers and blast radius. PATCH {\"retired\": true|false} retires it (and everything beneath it unless \"retire_descendants\": false) or returns it to service. GET /cmdb/objects leaves retired ones out unless ?include_retired=1."
+                    },
+                    "retired_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "created_at": {
                         "type": "string",
@@ -43434,6 +44918,15 @@
                     },
                     "is_planned": {
                         "type": "boolean"
+                    },
+                    "retired": {
+                        "type": "boolean",
+                        "description": "GH #510: left service (see CmdbObject.retired)."
+                    },
+                    "retired_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
                     },
                     "created_at": {
                         "type": "string",
@@ -48716,6 +50209,24 @@
             "Requester": {
                 "type": "object",
                 "properties": {
+                    "acts_for": {
+                        "type": "array",
+                        "description": "Other companies this person may raise portal requests for, besides their own (only those the key can reach). Each ticket still belongs to one company.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "is_active": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    },
                     "id": {
                         "type": "integer"
                     },

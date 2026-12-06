@@ -4,8 +4,8 @@
 
 A standalone [MCP](https://modelcontextprotocol.io) server that lets an AI assistant work with
 [FreeITSM](https://github.com/edmozley/freeitsm) through its REST API (`/api/v1`): search, read,
-create and update tickets, changes, problems, knowledge, assets and everything else the API offers
-(more than 300 endpoints in FreeITSM 5.5).
+create and update tickets, changes, tasks, problems, knowledge, assets and everything else the API offers
+(more than 350 endpoints in FreeITSM 6.0).
 
 **The API key is the security boundary.** The server is a plain API client: what the key may do
 (its permissions, company scope, expiry, rate limit and the analyst it acts as) is all the
@@ -78,7 +78,7 @@ are owned by root, so the process cannot modify its own code.
 
 Every change to `main` is tested, scanned and published to the GitHub Container Registry, for
 amd64 and arm64, with an SBOM and a signed build provenance attestation. Releases also get version
-tags (`0.6.1`, `0.6`).
+tags (`0.7.0`, `0.7`).
 
 ```bash
 docker pull ghcr.io/cloudcogsio/freeitsm-mcp-server:latest
@@ -90,7 +90,7 @@ For production, refer to the image by digest (`ghcr.io/cloudcogsio/freeitsm-mcp-
 in the client entry below, so it changes only when you change it. From a checkout of this
 repository, `npm run image:update` does the same for a local tag: it verifies the attestation of
 the current published image, pulls exactly that digest and tags it `freeitsm-mcp-server:latest`
-(`-- --check` only reports whether there is an update; `-- --tag 0.6.1` picks a release).
+(`-- --check` only reports whether there is an update; `-- --tag 0.7.0` picks a release).
 
 ### Building it yourself
 
@@ -167,7 +167,10 @@ Dedicated tools (each appears only if the key has the permission it needs):
 | `freeitsm_create_ticket`, `freeitsm_update_ticket` | `POST /tickets`, `PATCH /tickets/{id}` |
 | `freeitsm_add_ticket_note`, `freeitsm_log_time` | `POST /tickets/{id}/notes`, `/time-entries` |
 | `freeitsm_search_knowledge`, `freeitsm_get_article` | `GET /knowledge/articles[/{id}]` |
-| `freeitsm_search_changes`, `freeitsm_get_change` | `GET /changes[/{id}]` |
+| `freeitsm_search_changes`, `freeitsm_get_change` | `GET /changes[/{id}]` (+ impact: configuration items, what they could affect, overlapping changes - FreeITSM 6.0+) |
+| `freeitsm_search_tasks`, `freeitsm_get_task` | `GET /tasks`, `/tasks/{id}` (+ links, history, forms, checklists) |
+| `freeitsm_create_task`, `freeitsm_update_task` | `POST /tasks`, `PATCH /tasks/{id}` |
+| `freeitsm_add_task_comment`, `freeitsm_link_tasks` | `POST /tasks/{id}/comments`, `/tasks/{id}/links` (task links: FreeITSM 6.0+) |
 | `freeitsm_upload_change_evidence` | `POST /changes/{id}/attachments` (multipart) |
 | `freeitsm_add_project_document` | `POST /projects/{id}/documents` (a file as multipart, or a link as JSON) |
 | `freeitsm_add_knowledge_document` | `POST /knowledge/articles/{id}/documents` (a link as JSON; a file as multipart, or over 1 MB in pieces through `/uploads` on FreeITSM 5.12+, so PHP's per-request limit does not apply) |

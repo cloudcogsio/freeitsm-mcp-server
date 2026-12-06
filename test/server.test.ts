@@ -64,6 +64,9 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     if (path === "/tickets") return json({ data: [{ id: 1, subject: "ZZ printer" }], meta: { page: 1, per_page: 25, total: 30, total_pages: 2 } });
     if (path === "/tickets/1") return json({ data: { id: 1, subject: "ZZ printer" } });
     if (path === "/tickets/1/notes") return json({ data: { id: 9 } }, 201);
+    if (path === "/changes/1") return json({ data: { id: 1, title: "ZZ change" } });
+    if (path === "/changes/1/configuration-items") return json({ data: { configuration_items: [{ id: 4 }], could_affect: [{ id: 5 }], overlapping_changes: [] } });
+    if (/^\/tasks(\/1(\/(links|history|comments))?)?$/.test(path)) return json({ data: { id: 1, title: "ZZ task" } }, init?.method === "POST" ? 201 : 200);
     const method = init?.method ?? "GET";
     if (path === "/uploads" && method === "POST") {
       const id = `u_${String(uploads.size).padStart(32, "0")}`;
@@ -413,4 +416,62 @@ test("local-file uploads: off by default, confined to FREEITSM_UPLOAD_DIR when o
   await call({ file_path: "ok.txt" }); // reaches the (stubbed) API
   assert.equal(seen.length, before + 1);
   assert.deepEqual(seen.at(-1)!.path, "/changes/3/attachments");
+});
+
+test("get_change can include the change's impact", async () => {
+  const { client } = await connect({ changes: ["read"] });
+  const r = await client.callTool({ name: "freeitsm_get_change", arguments: { id: 1, include: ["impact"] } });
+  assert.ok(!r.isError, textOf(r));
+  assert.ok(seen.some((s) => s.path === "/changes/1/configuration-items"));
+  assert.match(textOf(r), /could_affect/);
+});
+
+test("task tools follow the key: read tools for tasks.read, write tools only with write permissions", async () => {
+  const read = await connect({ tasks: ["read"] });
+  assert.ok(read.names.includes("freeitsm_search_tasks"));
+  assert.ok(read.names.includes("freeitsm_get_task"));
+  for (const name of ["freeitsm_create_task", "freeitsm_update_task", "freeitsm_add_task_comment", "freeitsm_link_tasks"]) {
+    assert.ok(!read.names.includes(name), name);
+  }
+  const full = await connect({ tasks: ["read", "create", "update"], task_comments: ["read", "create"] });
+  for (const name of ["freeitsm_create_task", "freeitsm_update_task", "freeitsm_add_task_comment", "freeitsm_link_tasks"]) {
+    assert.ok(full.names.includes(name), name);
+  }
+});
+
+test("get_task fetches the parts the key may read and never requests the others", async () => {
+  const { client } = await connect({ tasks: ["read"] });
+  const r = await client.callTool({ name: "freeitsm_get_task", arguments: { id: 1, include: ["links", "history"] } });
+  assert.ok(!r.isError, textOf(r));
+  assert.ok(seen.some((s) => s.path === "/tasks/1/links"));
+  assert.ok(!seen.some((s) => s.path === "/tasks/1/history"), "task_history.read missing: not requested");
+  assert.match(textOf(r), /"history": "unavailable/);
+});
+
+test("search_tasks passes filters; update_task sends only what changes, null clears", async () => {
+  const { client } = await connect({ tasks: ["read", "update"] });
+  await client.callTool({ name: "freeitsm_search_tasks", arguments: { overdue: true, state: "open", ticket_id: 7 } });
+  assert.equal(seen.at(-1)!.path, "/tasks");
+  assert.match(seen.at(-1)!.search, /overdue=true/);
+  assert.match(seen.at(-1)!.search, /ticket_id=7/);
+
+  const before = seen.length;
+  const empty = await client.callTool({ name: "freeitsm_update_task", arguments: { id: 1 } });
+  assert.match(textOf(empty), /Nothing to change/);
+  assert.equal(seen.length, before, "nothing sent");
+
+  await client.callTool({ name: "freeitsm_update_task", arguments: { id: 1, status: "Done", due_date: null } });
+  assert.deepEqual(seen.at(-1), { method: "PATCH", path: "/tasks/1", search: "", body: { status: "Done", due_date: null } });
+});
+
+test("create_task, add_task_comment and link_tasks send the documented bodies", async () => {
+  const { client } = await connect({ tasks: ["read", "create", "update"], task_comments: ["create"] });
+  await client.callTool({ name: "freeitsm_create_task", arguments: { title: "ZZ renew cert", due_date: "2026-12-20", tags: ["Security"] } });
+  assert.deepEqual(seen.at(-1)!.body, { title: "ZZ renew cert", due_date: "2026-12-20", tags: ["Security"] });
+  const bad = await client.callTool({ name: "freeitsm_create_task", arguments: { title: "ZZ", due_date: "20 Dec" } });
+  assert.ok(bad.isError, "a date that is not YYYY-MM-DD is refused");
+  await client.callTool({ name: "freeitsm_add_task_comment", arguments: { id: 1, text: "ZZ note" } });
+  assert.deepEqual(seen.at(-1), { method: "POST", path: "/tasks/1/comments", search: "", body: { text: "ZZ note" } });
+  await client.callTool({ name: "freeitsm_link_tasks", arguments: { id: 1, kind: "waits_for", task_id: 2 } });
+  assert.deepEqual(seen.at(-1), { method: "POST", path: "/tasks/1/links", search: "", body: { task_id: 2, kind: "waits_for" } });
 });
