@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** Scanner image, pinned like the bases; bump the version and digest together. */
-const GRYPE_IMAGE = "anchore/grype:v0.121.3@sha256:13113eeceab017260370cf540e1d25442c59665fd07d1b09b66d63bb0c282887";
+const GRYPE_IMAGE = "anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c";
 const GRYPE_DB_VOLUME = "freeitsm-grype-db";
 
 const checkOnly = process.argv.includes("--check");
