@@ -12,6 +12,7 @@ import { call, permitted, type Deps } from "../context.js";
 import { render, text } from "../format.js";
 import { canUploadInPieces, discardUpload, SINGLE_REQUEST_MAX_BYTES, uploadInPieces, type UploadPurpose } from "../uploads.js";
 import { CREATE, defined, getWithParts, id, includeField, isoDate, page, READ, state, UPDATE, WALL_CLOCK, wallClock, type Parts } from "./common.js";
+import { registerSearchTool } from "./search.js";
 import { registerTaskTools } from "./tasks.js";
 
 /**
@@ -148,6 +149,8 @@ export function registerCuratedTools(server: McpServer, deps: Deps): void {
       return text(`${JSON.stringify(data, null, 1)}${note}`);
     },
   );
+
+  registerSearchTool(server, deps);
 
   // ---------------------------------------------------------------- tickets
   if (can("GET", "/tickets")) {

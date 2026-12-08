@@ -62,6 +62,17 @@ async function searchThenGet(search: string, get: string, include: string[]) {
   const unavailable = include.filter((part) => new RegExp(`"${part}": "unavailable`).test(textOf(r)));
   console.error(`${search} + ${get} ${include.join(",")} ok${unavailable.length ? ` (unavailable: ${unavailable.join(",")})` : ""}`);
 }
+if (tools.some((t) => t.name === "freeitsm_search")) {
+  const grouped = await client.callTool({ name: "freeitsm_search", arguments: { query: "password" } });
+  assert.ok(!grouped.isError, textOf(grouped));
+  assert.match(textOf(grouped), /"groups":/);
+  const flat = await client.callTool({ name: "freeitsm_search", arguments: { query: "password", in: ["tickets"], limit: 2 } });
+  assert.ok(!flat.isError, textOf(flat));
+  assert.match(textOf(flat), /"results":/);
+  console.error(`global search ok (tickets total ${/"total": (\d+)/.exec(textOf(flat))?.[1] ?? "?"})`);
+} else {
+  console.error("global search: not offered (switched off, older FreeITSM, or the key reads nothing it covers)");
+}
 await searchThenGet("freeitsm_search_changes", "freeitsm_get_change", ["impact"]);
 await searchThenGet("freeitsm_search_tasks", "freeitsm_get_task", ["links", "history", "forms", "checklists"]);
 

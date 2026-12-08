@@ -8,6 +8,8 @@ export interface Deps {
   client: FreeItsmClient;
   catalogue: Catalogue;
   access: Access;
+  /** Global Search is switched on and this key can use it (see tools/search.ts) */
+  globalSearch: boolean;
 }
 
 /** The endpoint for method + template, if this server may call it (see Access.check for `only`). */

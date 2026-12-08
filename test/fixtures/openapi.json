@@ -49691,6 +49691,17 @@
                         "nullable": true,
                         "description": "Where it opens in FreeITSM, relative to the installation address."
                     },
+                    "doc_kind": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "file",
+                            "link",
+                            "files",
+                            null
+                        ],
+                        "description": "The kind of a document; null for every other record. For link, the link answers with JSON giving external_url rather than a file."
+                    },
                     "snippet": {
                         "type": "string",
                         "description": "Plain text around the best match. Escape it before showing it as HTML."
