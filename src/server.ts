@@ -13,7 +13,7 @@ import { registerCuratedTools } from "./tools/curated.js";
 import { registerGenericTools } from "./tools/generic.js";
 import { globalSearchOn } from "./tools/search.js";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 
 function instructions(key: KeyInfo, readOnly: boolean): string {
   const companies = key.companies === null ? "every company its analyst can reach" : key.companies.map((c) => c.name).join(", ") || "none";
