@@ -69,12 +69,20 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     }
     if (path === "/search") {
       if (!searchSwitchedOn) return json({ error: { code: "not_found", message: "Global Search is switched off on this installation." } }, 404);
-      const flat = url.searchParams.get("q")!.includes("in:");
-      const record = { type: "ticket", id: 1, title: "ZZ printer", snippet: "ZZ printer jammed", matched: ["ticket"] };
+      const q = url.searchParams.get("q")!;
+      const flat = q.includes("in:");
+      const notices = q.includes('company:"Nope"') ? ["company_not_found"] : [];
+      const record = (id: number, snippet = "ZZ printer jammed") => ({ type: "ticket", id, title: "ZZ printer", snippet, matched: ["ticket"] });
+      if (flat && q.includes("zzbig")) {
+        // 60 records of ~1 KB: more than one answer may hold.
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const results = Array.from({ length: 60 }, (_, i) => record(offset + i + 1, "x".repeat(1000)));
+        return json({ data: { ok: true, notices, group: "tickets", total: 500, results, limit: 60, offset, next_offset: offset + 60 } });
+      }
       return json({
         data: flat
-          ? { ok: true, group: "tickets", total: 30, results: [record], limit: 20, offset: 0, next_offset: 20 }
-          : { ok: true, groups: [{ group: "tickets", total: 1, results: [record] }] },
+          ? { ok: true, notices, group: "tickets", total: 30, results: [record(1)], limit: 20, offset: 0, next_offset: 20 }
+          : { ok: true, notices, groups: [{ group: "tickets", total: 1, results: [record(1)] }] },
       });
     }
     if (path === "/tickets") return json({ data: [{ id: 1, subject: "ZZ printer" }], meta: { page: 1, per_page: 25, total: 30, total_pages: 2 } });
@@ -530,7 +538,7 @@ test("search: builds FreeITSM's query syntax from the filters, limited to groups
   });
   assert.ok(!flat.isError, textOf(flat));
   const params = new URL(`http://x${seen.at(-1)!.search}`).searchParams;
-  assert.equal(params.get("q"), 'printer in:tickets after:2026-01-01 before:2026-12-31 company:"Acme Ltd"');
+  assert.equal(params.get("q"), 'in:tickets after:2026-01-01 before:2026-12-31 company:"Acme Ltd" printer', "filters first: words cannot swallow them");
   assert.equal(params.get("limit"), "20");
   assert.match(textOf(flat), /offset=20/, "says how to get the next page");
 
@@ -542,4 +550,43 @@ test("search: builds FreeITSM's query syntax from the filters, limited to groups
   const paged = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", offset: 20 } });
   assert.match(textOf(paged), /exactly one/, "paging without exactly one group is explained, not sent");
   assert.equal(seen.length, before, "nothing sent");
+});
+
+test("search: keywords typed into query are explained, not sent; quoted ones are words", async () => {
+  searchSwitchedOn = true;
+  const { client } = await connect({ tickets: ["read"], tasks: ["read"] });
+  const before = seen.length;
+  for (const query of ["printer in:tickets", "x company:\"Acme Ltd\"", "\"paper jam after:2026-01-01"]) {
+    const r = await client.callTool({ name: "freeitsm_search", arguments: { query } });
+    assert.match(textOf(r), /use the in, after, before and company fields/, query);
+  }
+  const long = await client.callTool({ name: "freeitsm_search", arguments: { query: "word ".repeat(199), company: "Acme Ltd" } });
+  assert.match(textOf(long), /at most 1000/);
+  const badDate = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", after: "2026-02-30" } });
+  assert.equal(badDate.isError, true, "an impossible date is refused, not silently dropped by FreeITSM");
+  assert.equal(seen.length, before, "nothing sent");
+
+  await client.callTool({ name: "freeitsm_search", arguments: { query: '"in:tasks" printer' } });
+  assert.equal(new URL(`http://x${seen.at(-1)!.search}`).searchParams.get("q"), '"in:tasks" printer', "a quoted keyword is text");
+});
+
+test("search: a flat page too large to show is trimmed to whole records, resuming after the last one shown", async () => {
+  searchSwitchedOn = true;
+  const { client } = await connect({ tickets: ["read"] });
+  const r = await client.callTool({ name: "freeitsm_search", arguments: { query: "zzbig", in: ["tickets"], limit: 60, offset: 40 } });
+  const out = textOf(r);
+  const shown = [...out.matchAll(/"id": (\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(shown.length > 0 && shown.length < 60, `trimmed (${shown.length} shown)`);
+  assert.equal(shown[0], 41);
+  assert.match(out, new RegExp(`offset=${40 + shown.length}\\b`), "the next call starts at the first record left out");
+  assert.match(out, new RegExp(`"next_offset": ${40 + shown.length}\\b`), "the shown next_offset agrees");
+  assert.doesNotMatch(out, /offset=100|"next_offset": 100/);
+  assert.ok(out.length < 30_000);
+});
+
+test("search: FreeITSM's notices are explained", async () => {
+  searchSwitchedOn = true;
+  const { client } = await connect({ tickets: ["read"] });
+  const r = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", company: "Nope" } });
+  assert.match(textOf(r), /No company named "Nope"/);
 });

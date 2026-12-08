@@ -62,14 +62,23 @@ async function searchThenGet(search: string, get: string, include: string[]) {
   const unavailable = include.filter((part) => new RegExp(`"${part}": "unavailable`).test(textOf(r)));
   console.error(`${search} + ${get} ${include.join(",")} ok${unavailable.length ? ` (unavailable: ${unavailable.join(",")})` : ""}`);
 }
-if (tools.some((t) => t.name === "freeitsm_search")) {
+const searchTool = tools.find((t) => t.name === "freeitsm_search");
+if (searchTool) {
   const grouped = await client.callTool({ name: "freeitsm_search", arguments: { query: "password" } });
   assert.ok(!grouped.isError, textOf(grouped));
-  assert.match(textOf(grouped), /"groups":/);
-  const flat = await client.callTool({ name: "freeitsm_search", arguments: { query: "password", in: ["tickets"], limit: 2 } });
-  assert.ok(!flat.isError, textOf(flat));
-  assert.match(textOf(flat), /"results":/);
-  console.error(`global search ok (tickets total ${/"total": (\d+)/.exec(textOf(flat))?.[1] ?? "?"})`);
+  if (/"reason": "not_ready"/.test(textOf(grouped))) {
+    console.error("global search: offered, but FreeITSM's search index is not built yet (System > Search)");
+  } else {
+    assert.match(textOf(grouped), /"groups":/);
+    // The first group this key can search, as the tool offers it.
+    const groupEnum = (searchTool.inputSchema.properties?.in as { items?: { enum?: string[] } } | undefined)?.items?.enum;
+    const group = groupEnum?.[0];
+    assert.ok(group, "freeitsm_search offers no group");
+    const flat = await client.callTool({ name: "freeitsm_search", arguments: { query: "password", in: [group], limit: 2 } });
+    assert.ok(!flat.isError, textOf(flat));
+    assert.match(textOf(flat), /"results":/);
+    console.error(`global search ok (${group} total ${/"total": (\d+)/.exec(textOf(flat))?.[1] ?? "?"})`);
+  }
 } else {
   console.error("global search: not offered (switched off, older FreeITSM, or the key reads nothing it covers)");
 }

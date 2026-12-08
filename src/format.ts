@@ -14,7 +14,7 @@ export function text(t: string): CallToolResult {
   return { content: [{ type: "text", text: t }] };
 }
 
-function stringify(value: unknown): string {
+export function stringify(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }
 
@@ -34,6 +34,20 @@ export function resumeAfterTrim(page: number, perPage: number, shown: number): {
     if (nextOffset % n === 0) return { page: nextOffset / n + 1, per_page: n };
   }
   return { page: nextOffset + 1, per_page: 1 };
+}
+
+/**
+ * The first items of a list whose rendering (`toBody`) fits in CHARACTER_LIMIT,
+ * halving until it does; at least one item is kept (cut() then trims it).
+ */
+export function fitItems<T>(items: T[], toBody: (items: T[]) => string): { items: T[]; body: string } {
+  let kept = items;
+  let body = toBody(kept);
+  while (kept.length > 1 && body.length > CHARACTER_LIMIT) {
+    kept = kept.slice(0, Math.ceil(kept.length / 2));
+    body = toBody(kept);
+  }
+  return { items: kept, body: cut(body) };
 }
 
 function pageFooter(meta: PaginationMeta | undefined, shown: number, returned: number): string {
@@ -67,14 +81,8 @@ export function render(res: ApiResponse, label: string): CallToolResult {
         const footer = pageFooter(meta, 0, 0);
         return text(`${label}: no results.${footer && meta?.total ? `\n${footer}` : ""}`);
       }
-      let items = data;
-      let body = stringify(items);
-      while (items.length > 1 && body.length > CHARACTER_LIMIT) {
-        items = items.slice(0, Math.ceil(items.length / 2));
-        body = stringify(items);
-      }
+      const { items, body } = fitItems(data, stringify);
       const footer = pageFooter(meta, items.length, data.length);
-      body = cut(body);
       return text(footer ? `${body}\n\n${footer}` : body);
     }
     const extra = meta && Object.keys(meta).length ? `\n\nmeta: ${JSON.stringify(meta)}` : "";

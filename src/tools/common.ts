@@ -64,4 +64,12 @@ export async function getWithParts(
   return render({ kind: "json", status: 200, data: result, raw: result }, opts.label);
 }
 
-export const dateOnly = (what: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe(`${what}, YYYY-MM-DD`);
+/** A real calendar date (2026-02-30 is not): FreeITSM ignores or refuses impossible ones. */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+export const dateOnly = (what: string) =>
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isCalendarDate, "must be a real date, YYYY-MM-DD").describe(`${what}, YYYY-MM-DD`);
