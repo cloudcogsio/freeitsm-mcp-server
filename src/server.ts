@@ -11,6 +11,7 @@ import { loadConfig } from "./config.js";
 import type { Deps } from "./context.js";
 import { registerCuratedTools } from "./tools/curated.js";
 import { registerGenericTools } from "./tools/generic.js";
+import { globalSearchOn } from "./tools/search.js";
 
 export const VERSION = "0.7.0";
 
@@ -59,5 +60,7 @@ export async function bootstrap(env: NodeJS.ProcessEnv = process.env): Promise<D
   }
   const key = parseKeyInfo(ping.kind === "json" ? ping.data : null);
   const catalogue = await Catalogue.load(client);
-  return { config, client, catalogue, access: new Access(key, config.readOnly) };
+  const access = new Access(key, config.readOnly);
+  const globalSearch = await globalSearchOn(client, catalogue, access);
+  return { config, client, catalogue, access, globalSearch };
 }

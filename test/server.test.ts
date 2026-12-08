@@ -17,10 +17,13 @@ const SPEC = fixture("spec.json");
 
 type Seen = { method: string; path: string; search: string; body: unknown; form?: Record<string, string> };
 let seen: Seen[] = [];
+/** Whether the stubbed install has Global Search switched on (its API index then lists GET /search). */
+let searchSwitchedOn = false;
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
   seen = [];
+  searchSwitchedOn = false;
 });
 
 function json(body: unknown, status = 200): Response {
@@ -60,6 +63,19 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
     seen.push({ method: init?.method ?? "GET", path, search: url.search, body, ...(form ? { form } : {}) });
     if (path === "/ping") {
       return json({ data: { ok: true, key: { name: "ZZ test", acts_as: "ZZ Analyst", permissions, companies: null, expires_at: null } } });
+    }
+    if (path === "/") {
+      return json({ data: { name: "FreeITSM API", version: 1, endpoints: ["GET /ping", ...(searchSwitchedOn ? ["GET /search"] : []), "GET /tickets"] } });
+    }
+    if (path === "/search") {
+      if (!searchSwitchedOn) return json({ error: { code: "not_found", message: "Global Search is switched off on this installation." } }, 404);
+      const flat = url.searchParams.get("q")!.includes("in:");
+      const record = { type: "ticket", id: 1, title: "ZZ printer", snippet: "ZZ printer jammed", matched: ["ticket"] };
+      return json({
+        data: flat
+          ? { ok: true, group: "tickets", total: 30, results: [record], limit: 20, offset: 0, next_offset: 20 }
+          : { ok: true, groups: [{ group: "tickets", total: 1, results: [record] }] },
+      });
     }
     if (path === "/tickets") return json({ data: [{ id: 1, subject: "ZZ printer" }], meta: { page: 1, per_page: 25, total: 30, total_pages: 2 } });
     if (path === "/tickets/1") return json({ data: { id: 1, subject: "ZZ printer" } });
@@ -474,4 +490,56 @@ test("create_task, add_task_comment and link_tasks send the documented bodies", 
   assert.deepEqual(seen.at(-1), { method: "POST", path: "/tasks/1/comments", search: "", body: { text: "ZZ note" } });
   await client.callTool({ name: "freeitsm_link_tasks", arguments: { id: 1, kind: "waits_for", task_id: 2 } });
   assert.deepEqual(seen.at(-1), { method: "POST", path: "/tasks/1/links", search: "", body: { task_id: 2, kind: "waits_for" } });
+});
+
+// ---- Global Search (FreeITSM 6.2+) ----
+
+test("search: offered only when Global Search is switched on and the key reads a kind of record it covers", async () => {
+  // Switched off: the API index does not list GET /search, so no tool (and no counted 404 later).
+  const off = await connect({ tickets: ["read"] });
+  assert.ok(!off.names.includes("freeitsm_search"));
+  assert.ok(seen.some((s) => s.path === "/"), "the API index is asked once at startup");
+  assert.ok(!seen.some((s) => s.path === "/search"));
+
+  searchSwitchedOn = true;
+  const on = await connect({ tickets: ["read"] });
+  assert.ok(on.names.includes("freeitsm_search"));
+
+  // A key that reads none of the covered records would get 403s: no tool, and the index is not even asked.
+  seen = [];
+  const none = await connect({ assets: ["read"] });
+  assert.ok(!none.names.includes("freeitsm_search"));
+  assert.ok(!seen.some((s) => s.path === "/"));
+});
+
+test("search: builds FreeITSM's query syntax from the filters, limited to groups the key can read", async () => {
+  searchSwitchedOn = true;
+  const { client } = await connect({ tickets: ["read"], knowledge: ["read"] });
+  const tool = (await client.listTools()).tools.find((t) => t.name === "freeitsm_search")!;
+  assert.match(tool.description ?? "", /tickets, knowledge/);
+  assert.doesNotMatch(tool.description ?? "", /changes/, "only the groups this key can read are offered");
+
+  const grouped = await client.callTool({ name: "freeitsm_search", arguments: { query: 'printer -toner "paper jam"' } });
+  assert.ok(!grouped.isError, textOf(grouped));
+  assert.equal(new URL(`http://x${seen.at(-1)!.search}`).searchParams.get("q"), 'printer -toner "paper jam"');
+  assert.match(textOf(grouped), /ZZ printer jammed/);
+
+  const flat = await client.callTool({
+    name: "freeitsm_search",
+    arguments: { query: "printer", in: ["tickets"], after: "2026-01-01", before: "2026-12-31", company: "Acme Ltd", limit: 20 },
+  });
+  assert.ok(!flat.isError, textOf(flat));
+  const params = new URL(`http://x${seen.at(-1)!.search}`).searchParams;
+  assert.equal(params.get("q"), 'printer in:tickets after:2026-01-01 before:2026-12-31 company:"Acme Ltd"');
+  assert.equal(params.get("limit"), "20");
+  assert.match(textOf(flat), /offset=20/, "says how to get the next page");
+
+  const unreadable = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", in: ["changes"] } });
+  assert.equal(unreadable.isError, true, "a group the key cannot read is refused by the schema");
+  const before = seen.length;
+  const quoted = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", company: 'Acme "Ltd"' } });
+  assert.equal(quoted.isError, true, "a company name with a double quote cannot be written in the query");
+  const paged = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", offset: 20 } });
+  assert.match(textOf(paged), /exactly one/, "paging without exactly one group is explained, not sent");
+  assert.equal(seen.length, before, "nothing sent");
 });

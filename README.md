@@ -5,7 +5,7 @@
 A standalone [MCP](https://modelcontextprotocol.io) server that lets an AI assistant work with
 [FreeITSM](https://github.com/edmozley/freeitsm) through its REST API (`/api/v1`): search, read,
 create and update tickets, changes, tasks, problems, knowledge, assets and everything else the API offers
-(more than 350 endpoints in FreeITSM 6.0).
+(360 endpoints in FreeITSM 6.2).
 
 **The API key is the security boundary.** The server is a plain API client: what the key may do
 (its permissions, company scope, expiry, rate limit and the analyst it acts as) is all the
@@ -66,7 +66,8 @@ JSON entry of this shape:
 
 The tool list is fixed when the server starts. After changing the key's permissions, restart the
 server. The startup line on stderr says which key it uses, how many endpoints it may call, and
-whether it is `READ-ONLY` or `WRITABLE`.
+whether it is `READ-ONLY` or `WRITABLE`. Switching Global Search on or off in FreeITSM also takes
+a restart to show or hide `freeitsm_search`.
 
 ## Docker
 
@@ -163,6 +164,7 @@ Dedicated tools (each appears only if the key has the permission it needs):
 | Tool | Endpoint(s) |
 |---|---|
 | `freeitsm_whoami` | `GET /ping` - the key's analyst, companies, permissions |
+| `freeitsm_search` | `GET /search` - Global Search across tickets, tasks, changes, problems, contracts, projects, knowledge and documents (FreeITSM 6.2+; offered only while an administrator has Global Search switched on, and only for the kinds of record the key can read) |
 | `freeitsm_search_tickets`, `freeitsm_get_ticket` | `GET /tickets`, `/tickets/{id}` (+ notes, thread, SLA, time, audit, watchers, participants, forms, checklists, attachments) |
 | `freeitsm_create_ticket`, `freeitsm_update_ticket` | `POST /tickets`, `PATCH /tickets/{id}` |
 | `freeitsm_add_ticket_note`, `freeitsm_log_time` | `POST /tickets/{id}/notes`, `/time-entries` |

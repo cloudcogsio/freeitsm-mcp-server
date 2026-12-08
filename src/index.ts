@@ -16,7 +16,8 @@ try {
   console.error(
     `freeitsm-mcp-server ${VERSION}: key "${access.key.name}" as ${access.key.actsAs ?? "?"}, ` +
       `${usable}/${catalogue.endpoints.length} endpoints usable, ${access.readOnly ? "READ-ONLY" : "WRITABLE"}, ` +
-      `local-file uploads ${config.uploadDir ? `from ${config.uploadDir}` : "off"}`,
+      `local-file uploads ${config.uploadDir ? `from ${config.uploadDir}` : "off"}, ` +
+      `global search ${deps.globalSearch ? "on" : "off"}`,
   );
 } catch (e) {
   console.error(`freeitsm-mcp-server: ${(e as Error).message}`);
