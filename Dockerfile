@@ -9,7 +9,7 @@
 # same digest updates as pull requests.
 
 # ---- build: compile TypeScript ------------------------------------------------
-FROM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts: no dependency install scripts run, and `prepare` (tsc) waits for the sources
@@ -19,13 +19,13 @@ COPY src ./src
 RUN npx tsc
 
 # ---- deps: production dependencies only ----------------------------------------
-FROM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS deps
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 # ---- runtime: distroless, no shell, no package manager, non-root ---------------
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9
 LABEL org.opencontainers.image.title="freeitsm-mcp-server" \
       org.opencontainers.image.description="MCP server for the FreeITSM REST API (stdio)" \
       org.opencontainers.image.licenses="MIT"
