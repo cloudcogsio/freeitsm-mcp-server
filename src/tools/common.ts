@@ -38,31 +38,55 @@ export function includeField(parts: Parts) {
  * GET one record and, in the same call, the extra parts asked for. A part the key
  * may not read, or that fails, is reported as unavailable instead of failing the
  * whole call (and a part the key may not read is never requested).
+ *
+ * With `inline`, and when the install documents an `include` query parameter on the
+ * record's endpoint (GET /tickets/{id}, FreeITSM 6.4+), the readable parts come in the
+ * same request as the record: ?include=a,b answers each under `included.<part>` as
+ * {data, meta?} or {error}. The part names must be FreeITSM's own. Otherwise each
+ * part is its own request.
  */
 export async function getWithParts(
   deps: Deps,
-  opts: { key: string; path: string; label: string; parts: Parts; include: string[]; id: number; query?: Query; signal: AbortSignal },
+  opts: { key: string; path: string; label: string; parts: Parts; include: string[]; id: number; query?: Query; inline?: boolean; signal: AbortSignal },
 ) {
   const { parts, id: recordId, signal } = opts;
+  const result: Record<string, unknown> = {};
+  const readable: string[] = [];
+  for (const part of new Set(opts.include)) {
+    const template = parts[part];
+    if (template && permitted(deps, "GET", template)) readable.push(part);
+    else result[part] = UNREADABLE;
+  }
+
+  const record = deps.catalogue.find("GET", opts.path);
+  if (opts.inline && readable.length && record?.params.some((p) => p.in === "query" && p.name === "include")) {
+    const base = await call(deps, "GET", opts.path, { query: { include: readable.join(",") }, signal });
+    const data = base.kind === "json" && base.data && typeof base.data === "object" ? { ...(base.data as Record<string, unknown>) } : null;
+    const included = (data?.included ?? {}) as Record<string, { data?: unknown; error?: { message?: string } } | undefined>;
+    if (data) delete data.included;
+    for (const part of readable) {
+      const got = included[part];
+      result[part] =
+        got && "data" in got ? got.data : `unavailable: ${got?.error?.message ?? "FreeITSM did not return this part"}`;
+    }
+    return render({ kind: "json", status: 200, data: { [opts.key]: data, ...result }, raw: null }, opts.label);
+  }
+
   const base = await call(deps, "GET", opts.path, { signal });
-  const result: Record<string, unknown> = { [opts.key]: base.kind === "json" ? base.data : null };
   await Promise.all(
-    [...new Set(opts.include)].map(async (part) => {
-      const template = parts[part];
-      if (!template || !permitted(deps, "GET", template)) {
-        result[part] = "unavailable: this key may not read it";
-        return;
-      }
+    readable.map(async (part) => {
       try {
-        const res = await call(deps, "GET", template.replace("{id}", String(recordId)), { query: opts.query, signal });
+        const res = await call(deps, "GET", parts[part].replace("{id}", String(recordId)), { query: opts.query, signal });
         result[part] = res.kind === "json" ? res.data : null;
       } catch (e) {
         result[part] = `unavailable: ${(e as Error).message}`;
       }
     }),
   );
-  return render({ kind: "json", status: 200, data: result, raw: result }, opts.label);
+  return render({ kind: "json", status: 200, data: { [opts.key]: base.kind === "json" ? base.data : null, ...result }, raw: null }, opts.label);
 }
+
+const UNREADABLE = "unavailable: this key may not read it";
 
 /** A real calendar date (2026-02-30 is not): FreeITSM ignores or refuses impossible ones. */
 export function isCalendarDate(value: string): boolean {

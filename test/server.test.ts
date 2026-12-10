@@ -19,12 +19,23 @@ type Seen = { method: string; path: string; search: string; body: unknown; form?
 let seen: Seen[] = [];
 /** Whether the stubbed install has Global Search switched on (its API index then lists GET /search). */
 let searchSwitchedOn = false;
+/** The OpenAPI document the stubbed install serves, when a test needs an older one. */
+let openapi = OPENAPI;
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
   seen = [];
   searchSwitchedOn = false;
+  openapi = OPENAPI;
 });
+
+/** The fixture OpenAPI document without some query parameters, as an older install documents it. */
+function withoutParams(path: string, names: string[]): string {
+  const doc = JSON.parse(OPENAPI);
+  const op = doc.paths[path].get;
+  op.parameters = op.parameters.filter((p: { name: string }) => !names.includes(p.name));
+  return JSON.stringify(doc);
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -43,7 +54,7 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     const path = url.pathname.replace(/^\/api\/v1/, "");
-    if (path === "/openapi.json") return new Response(OPENAPI, { headers: { "content-type": "application/json" } });
+    if (path === "/openapi.json") return new Response(openapi, { headers: { "content-type": "application/json" } });
     if (path === "/spec.json") return new Response(SPEC, { headers: { "content-type": "application/json" } });
     const auth = new Headers(init?.headers).get("authorization");
     if (auth !== "Bearer fitsm_test") return json({ error: { code: "unauthenticated", message: "Invalid API key." } }, 401);
@@ -86,7 +97,14 @@ function stubFreeItsm(permissions: Record<string, string[]>) {
       });
     }
     if (path === "/tickets") return json({ data: [{ id: 1, subject: "ZZ printer" }], meta: { page: 1, per_page: 25, total: 30, total_pages: 2 } });
-    if (path === "/tickets/1") return json({ data: { id: 1, subject: "ZZ printer" } });
+    if (path === "/tickets/1") {
+      // FreeITSM 6.4+: ?include= answers each part as its own endpoint would; sla is made to fail.
+      const parts = url.searchParams.get("include")?.split(",") ?? [];
+      const included = Object.fromEntries(
+        parts.map((p) => [p, p === "sla" ? { error: { code: "server_error", message: "That part could not be read." } } : { data: [{ part: p }] }]),
+      );
+      return json({ data: { id: 1, subject: "ZZ printer", ...(parts.length ? { included } : {}) } });
+    }
     if (path === "/tickets/1/notes") return json({ data: { id: 9 } }, 201);
     if (path === "/changes/1") return json({ data: { id: 1, title: "ZZ change" } });
     if (path === "/changes/1/configuration-items") return json({ data: { configuration_items: [{ id: 4 }], could_affect: [{ id: 5 }], overlapping_changes: [] } });
@@ -404,10 +422,30 @@ test("uploads in pieces (5.12+): no permission of their own, raw-byte PUT refuse
   assert.equal(seen.length, before, "nothing sent");
 });
 
-test("get_ticket can include the ticket's participants", async () => {
+test("get_ticket (FreeITSM 6.4+) gets the ticket and its readable parts in one request", async () => {
+  const { client } = await connect({ tickets: ["read"], ticket_participants: ["read"], ticket_notes: ["read"], ticket_sla: ["read"] });
+  seen = [];
+  const r = await client.callTool({ name: "freeitsm_get_ticket", arguments: { id: 1, include: ["participants", "notes", "sla", "audit"] } });
+  assert.ok(!r.isError, textOf(r));
+  assert.equal(seen.length, 1, "one request");
+  assert.equal(seen[0].path, "/tickets/1");
+  assert.equal(new URLSearchParams(seen[0].search).get("include"), "participants,notes,sla", "audit is not readable: not asked for");
+  const out = JSON.parse(textOf(r).split("\n\n")[0]);
+  assert.deepEqual(out.participants, [{ part: "participants" }], "a part reads as its own endpoint's data");
+  assert.deepEqual(out.notes, [{ part: "notes" }]);
+  assert.equal(out.sla, "unavailable: That part could not be read.");
+  assert.match(out.audit, /^unavailable: this key may not read it/);
+  assert.equal(out.ticket.included, undefined, "the parts are not repeated inside the ticket");
+  assert.equal(out.ticket.subject, "ZZ printer");
+});
+
+test("get_ticket on an install without include= asks for each readable part separately", async () => {
+  openapi = withoutParams("/tickets/{id}", ["include"]);
   const { client } = await connect({ tickets: ["read"], ticket_participants: ["read"] });
-  await client.callTool({ name: "freeitsm_get_ticket", arguments: { id: 1, include: ["participants"] } });
-  assert.ok(seen.some((s) => s.path === "/tickets/1/participants"));
+  seen = [];
+  const r = await client.callTool({ name: "freeitsm_get_ticket", arguments: { id: 1, include: ["participants", "audit"] } });
+  assert.ok(!r.isError, textOf(r));
+  assert.deepEqual(seen.map((s) => s.path + s.search).sort(), ["/tickets/1", "/tickets/1/participants"]);
 });
 
 test("local-file uploads: off by default, confined to FREEITSM_UPLOAD_DIR when on", async () => {
@@ -550,6 +588,26 @@ test("search: builds FreeITSM's query syntax from the filters, limited to groups
   const paged = await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", offset: 20 } });
   assert.match(textOf(paged), /exactly one/, "paging without exactly one group is explained, not sent");
   assert.equal(seen.length, before, "nothing sent");
+});
+
+test("search: sort (FreeITSM 6.3+) is offered only when the install documents it", async () => {
+  searchSwitchedOn = true;
+  const { client } = await connect({ tickets: ["read"] });
+  const tool = (await client.listTools()).tools.find((t) => t.name === "freeitsm_search")!;
+  assert.ok("sort" in (tool.inputSchema.properties ?? {}));
+  assert.match(tool.description ?? "", /counts/);
+  await client.callTool({ name: "freeitsm_search", arguments: { query: "printer", sort: "newest" } });
+  assert.equal(new URLSearchParams(seen.at(-1)!.search).get("sort"), "newest");
+  await client.callTool({ name: "freeitsm_search", arguments: { query: "printer" } });
+  assert.equal(new URLSearchParams(seen.at(-1)!.search).get("sort"), null, "not sent unless chosen");
+
+  openapi = withoutParams("/search", ["sort"]);
+  const older = await connect({ tickets: ["read"] });
+  const oldTool = (await older.client.listTools()).tools.find((t) => t.name === "freeitsm_search")!;
+  assert.ok(!("sort" in (oldTool.inputSchema.properties ?? {})));
+  assert.doesNotMatch(oldTool.description ?? "", /counts|newest/);
+  const r = await older.client.callTool({ name: "freeitsm_search", arguments: { query: "printer", sort: "newest" } });
+  assert.equal(r.isError, true, "the strict schema refuses it");
 });
 
 test("search: keywords typed into query are explained, not sent; quoted ones are words", async () => {
