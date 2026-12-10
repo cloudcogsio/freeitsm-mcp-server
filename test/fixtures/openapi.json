@@ -730,7 +730,7 @@
                 ],
                 "summary": "Search everything (Global Search)",
                 "operationId": "get_search",
-                "description": "Full-text search across tickets (subjects, messages, notes, attachment text), tasks, changes, problems, contracts, projects, knowledge articles and documents, in one query. Off (404) until an administrator switches Global Search on in System > Search. There is no permission of its own: each kind of record is included only if the key can read it (tickets.read, tasks.read, changes.read, problems.read, contracts.read, projects.read, knowledge.read, documents.read), internal notes only with ticket_notes.read, and only in the key's companies. Without exactly one in: the answer is data.groups - per group its total and its best three records. With exactly one in: it is a flat, ranked list (data.results, data.total, data.limit, data.offset, and data.next_offset - the offset of the next page, null on the last).",
+                "description": "Full-text search across tickets (subjects, messages, notes, attachment text), tasks, changes, problems, contracts, projects, knowledge articles and documents, in one query. Off (404) until an administrator switches Global Search on in System > Search. There is no permission of its own: each kind of record is included only if the key can read it (tickets.read, tasks.read, changes.read, problems.read, contracts.read, projects.read, knowledge.read, documents.read), internal notes only with ticket_notes.read, and only in the key's companies. Without exactly one in: the answer is data.groups - per group its total and its best three records. With exactly one in: it is a flat, ranked list (data.results, data.total, data.limit, data.offset, and data.next_offset - the offset of the next page, null on the last). Either way data.counts gives the total in every group the key may search, whatever in: chose, and each record carries status ({name, colour, closed}, or null) and, for tickets, department.",
                 "parameters": [
                     {
                         "name": "q",
@@ -758,6 +758,15 @@
                             "type": "string"
                         },
                         "description": "With exactly one in: - records to skip (default 0)"
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "relevance (default) or newest - newest created first, within each group"
                     }
                 ],
                 "responses": {
@@ -1238,7 +1247,7 @@
                 ],
                 "summary": "Get one ticket",
                 "operationId": "get_tickets_id",
-                "description": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, participants, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook.",
+                "description": "Full ticket detail including the original request body (description_html), custom fields, and related: counts of what is on the ticket (notes, messages, attachments, forms, checklists, watchers, participants, time_entries) so you know which sub-endpoints are worth calling, and links to what it is linked with (tasks, problems, changes, projects, assets, CMDB objects, other tickets with the relation, and external tracker issues with their address). A count appears only if the key has read on that sub-endpoint's permission, and a link only if the key may read that kind of record in that company. The same related block is on the ticket's Full record webhook. With include=... the parts you ask for come back in the same response, under included - each made by its own endpoint, with that endpoint's permission.",
                 "parameters": [
                     {
                         "name": "id",
@@ -1248,6 +1257,15 @@
                             "type": "integer"
                         },
                         "description": "Ticket id"
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Comma-separated parts to add in one call (discussion #319): notes, thread, attachments, watchers, participants, forms, checklists, audit, sla, time_entries - or all. Each comes back under included.<part> as its own endpoint answers: {data, meta} (first page), or {error} when this key lacks that part's permission - that never fails the whole response."
                     }
                 ],
                 "x-permission": "tickets.read",
@@ -24548,6 +24566,24 @@
                             "type": "string"
                         },
                         "description": "Pagination (default 1 / 25, max per_page 100)"
+                    },
+                    {
+                        "name": "code",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "One project by its PRJ- code (PRJ-0042) or its issued number (6.4.0, Projects -> Settings -> Numbering)"
+                    },
+                    {
+                        "name": "parent_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "6.4.0 nested projects: only the projects directly inside this one (still only those the key may see)"
                     }
                 ],
                 "x-permission": "projects.read",
@@ -27489,6 +27525,15 @@
                             "type": "string"
                         },
                         "description": "One company inside the key's scope"
+                    },
+                    {
+                        "name": "by",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "6.4.0: catalogue - group by the second catalogue instead of the chart of accounts (each account counts under the catalogue account it maps to; unmapped ones as {not_mapped: true}). 409 when the catalogue is not set up."
                     }
                 ],
                 "x-permission": "projects.read",
@@ -53803,7 +53848,35 @@
                     },
                     "code": {
                         "type": "string",
-                        "description": "The reference people say out loud, e.g. PRJ-0042."
+                        "description": "The reference people say out loud: the issued number (6.4.0 numbering, e.g. ORG-AP-IT-2027-0001) or, until it has one, PRJ-0042."
+                    },
+                    "number": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "6.4.0: the number issued in its own format (Projects -> Settings -> Numbering); null until issued. Never changes once issued."
+                    },
+                    "number_values": {
+                        "type": "object",
+                        "description": "6.4.0: the value chosen from each numbering list, {list_id: value_id}.",
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
+                    },
+                    "parent": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "6.4.0 nested projects: the project this one sits inside, {id, code, name} - null at the top, or when the key's owner may not open the parent. Write it as parent_project_id.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "name": {
                         "type": "string"
@@ -55133,6 +55206,22 @@
                     },
                     "child_count": {
                         "type": "integer"
+                    },
+                    "catalogue_account": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "6.4.0: the account of the second catalogue (System -> Chart of Accounts) this one rolls up to, {id, code, name}, or null. Write it as catalogue_account_id.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "created_at": {
                         "type": "string",

@@ -78,10 +78,21 @@ if (searchTool) {
     assert.ok(!flat.isError, textOf(flat));
     assert.match(textOf(flat), /"results":/);
     console.error(`global search ok (${group} total ${/"total": (\d+)/.exec(textOf(flat))?.[1] ?? "?"})`);
+    if (searchTool.inputSchema.properties?.sort) {
+      const newest = await client.callTool({ name: "freeitsm_search", arguments: { query: "password", in: [group], limit: 2, sort: "newest" } });
+      assert.ok(!newest.isError, textOf(newest));
+      assert.match(textOf(newest), /"sort": "newest"/);
+      assert.match(textOf(newest), /"counts":/);
+      console.error("global search sort=newest ok (counts present)");
+    }
   }
 } else {
   console.error("global search: not offered (switched off, older FreeITSM, or the key reads nothing it covers)");
 }
+// Every part get_ticket offers (FreeITSM 6.4+ answers them in one request, under included).
+const ticketParts = (tools.find((t) => t.name === "freeitsm_get_ticket")?.inputSchema.properties?.include as { items?: { enum?: string[] } } | undefined)
+  ?.items?.enum;
+if (ticketParts) await searchThenGet("freeitsm_search_tickets", "freeitsm_get_ticket", ticketParts);
 await searchThenGet("freeitsm_search_changes", "freeitsm_get_change", ["impact"]);
 await searchThenGet("freeitsm_search_tasks", "freeitsm_get_task", ["links", "history", "forms", "checklists"]);
 

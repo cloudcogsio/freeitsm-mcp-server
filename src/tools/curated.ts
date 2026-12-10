@@ -225,7 +225,7 @@ To answer a checklist step, use freeitsm_api_write with PATCH /tickets/{id}/chec
           parts: extras,
           include,
           id: ticketId,
-          query: { per_page: 100 },
+          inline: true, // FreeITSM 6.4+: GET /tickets/{id}?include=... (same part names)
           signal: ctx.mcpReq.signal,
         }),
     );

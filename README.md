@@ -5,7 +5,7 @@
 A standalone [MCP](https://modelcontextprotocol.io) server that lets an AI assistant work with
 [FreeITSM](https://github.com/edmozley/freeitsm) through its REST API (`/api/v1`): search, read,
 create and update tickets, changes, tasks, problems, knowledge, assets and everything else the API offers
-(360 endpoints in FreeITSM 6.2).
+(360 endpoints in FreeITSM 6.4).
 
 **The API key is the security boundary.** The server is a plain API client: what the key may do
 (its permissions, company scope, expiry, rate limit and the analyst it acts as) is all the
@@ -164,8 +164,8 @@ Dedicated tools (each appears only if the key has the permission it needs):
 | Tool | Endpoint(s) |
 |---|---|
 | `freeitsm_whoami` | `GET /ping` - the key's analyst, companies, permissions |
-| `freeitsm_search` | `GET /search` - Global Search across tickets, tasks, changes, problems, contracts, projects, knowledge and documents (FreeITSM 6.2+; offered only while an administrator has Global Search switched on, and only for the kinds of record the key can read) |
-| `freeitsm_search_tickets`, `freeitsm_get_ticket` | `GET /tickets`, `/tickets/{id}` (+ notes, thread, SLA, time, audit, watchers, participants, forms, checklists, attachments) |
+| `freeitsm_search` | `GET /search` - Global Search across tickets, tasks, changes, problems, contracts, projects, knowledge and documents (FreeITSM 6.2+; offered only while an administrator has Global Search switched on, and only for the kinds of record the key can read; `sort` newest-first from 6.3) |
+| `freeitsm_search_tickets`, `freeitsm_get_ticket` | `GET /tickets`, `/tickets/{id}` (+ notes, thread, SLA, time, audit, watchers, participants, forms, checklists, attachments: one request with `include=` on FreeITSM 6.4+, one per part before) |
 | `freeitsm_create_ticket`, `freeitsm_update_ticket` | `POST /tickets`, `PATCH /tickets/{id}` |
 | `freeitsm_add_ticket_note`, `freeitsm_log_time` | `POST /tickets/{id}/notes`, `/time-entries` |
 | `freeitsm_search_knowledge`, `freeitsm_get_article` | `GET /knowledge/articles[/{id}]` |
