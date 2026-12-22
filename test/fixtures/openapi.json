@@ -105,6 +105,10 @@
             "description": "Endpoints in the Chart of accounts area."
         },
         {
+            "name": "Purchase orders",
+            "description": "Endpoints in the Purchase orders area."
+        },
+        {
             "name": "Projects",
             "description": "Endpoints in the Projects area."
         },
@@ -17563,6 +17567,83 @@
                 }
             }
         },
+        "/cmdb/impact": {
+            "get": {
+                "tags": [
+                    "CMDB"
+                ],
+                "summary": "Impact of several failures at once",
+                "operationId": "get_cmdb_impact",
+                "description": "\"If these failed\" (GH #523): one walk from several CIs that fail at the same time, graded together - not the union of each one's own blast radius. A server fed by two UPSs through a relationship type marked redundant supply is redundancy_reduced when either fails alone, and affected when both are in objects. Returns objects (the CIs as read), blast_radius (the same entries, grades and fields as GET /cmdb/objects/{id}/impact; the objects themselves are not listed), blast_radius_truncated and blast_radius_grades. Every object must be within the key's companies (404 otherwise) and all in the same company (422). At most 20.",
+                "parameters": [
+                    {
+                        "name": "objects",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "CI ids that fail together, comma-separated, e.g. 12,15"
+                    }
+                ],
+                "x-permission": "cmdb_objects.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "description": "The response payload."
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the cmdb_objects.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/cmdb/objects/{id}/impact": {
             "get": {
                 "tags": [
@@ -17570,7 +17651,7 @@
                 ],
                 "summary": "Impact analysis",
                 "operationId": "get_cmdb_objects_id_impact",
-                "description": "The blast radius: all descendants (with depth), objects referencing this one via object_ref properties, and incoming relationships (things that depend on it). Grades (GH #199): when a relationship type is marked as redundant membership or placement with failover, each blast_radius entry has a grade - affected, may_be_interrupted (a highly available role with another member to restart on), redundancy_reduced (some members of a redundant group lost; not a promise it keeps working) or unknown - with grade_via (the path that gave it) and unknown_via (paths that depend on a missing fact). The most severe established grade wins; a possible failover never softens a hard dependency. blast_radius_grades has used, counts and limits (what the model does not know: quorum, storage, capacity, placement rules, members assumed available). With no such type, every entry is affected, as before.",
+                "description": "The blast radius: all descendants (with depth), objects referencing this one via object_ref properties, and incoming relationships (things that depend on it). Grades (GH #199): when a relationship type is marked as redundant membership, placement with failover or redundant supply (GH #523: a consumer runs while any of its supplies does), each blast_radius entry has a grade - affected, may_be_interrupted (a highly available role with another member to restart on), redundancy_reduced (some members of a redundant group lost; not a promise it keeps working) or unknown - with grade_via (the path that gave it) and unknown_via (paths that depend on a missing fact). The most severe established grade wins; a possible failover never softens a hard dependency. blast_radius_grades has used, counts and limits (what the model does not know: quorum, storage, capacity, placement rules, members assumed available). With no such type, every entry is affected, as before.",
                 "parameters": [
                     {
                         "name": "id",
@@ -24456,6 +24537,1812 @@
                     },
                     "404": {
                         "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "List / search purchase orders",
+                "operationId": "get_purchase_orders",
+                "description": "Purchase orders in the key's companies, newest first, with their status, other party, total and how long they have been waiting. The same rows the Purchase orders list shows the key's analyst. q searches the number, their number, title, notes, the other party and line text. Up to 500 matches are looked through per call; page through them with page and per_page.",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Words to look for"
+                    },
+                    {
+                        "name": "status_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "One status"
+                    },
+                    {
+                        "name": "stage",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "new, documents, approval, returned, rejected, approved or archived"
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "received or issued"
+                    },
+                    {
+                        "name": "supplier_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "One supplier"
+                    },
+                    {
+                        "name": "cost_centre_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "One cost centre"
+                    },
+                    {
+                        "name": "contract_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "One contract"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "PO date on or after (YYYY-MM-DD)"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "PO date on or before (YYYY-MM-DD)"
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "true for the ones waiting longer than the overdue setting"
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Page, from 1"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Up to 100 (default 25)"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PurchaseOrder"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Register a purchase order",
+                "operationId": "post_purchase_orders",
+                "description": "Registers a PO through the same rules as the Register screen: its number is issued from the numbering settings, and the registration is on its history. The key's analyst must also have Register and edit purchase orders. company_id (body) puts it in a company inside the key's scope; without it, the analyst's active company.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.create",
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrder"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.create permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/spend": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Spend totals",
+                "operationId": "get_purchase_orders_spend",
+                "description": "What the POs the key can see add up to, grouped by supplier (default), cost_centre, contract, month or status - one row per group and currency, largest first. Rejected POs are left out: they were never spent. Amounts in different currencies are never added together.",
+                "parameters": [
+                    {
+                        "name": "by",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "supplier, cost_centre, contract, month or status"
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "received or issued"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "PO date on or after (YYYY-MM-DD)"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "PO date on or before (YYYY-MM-DD)"
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Words to look for"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PurchaseOrderSpend"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/budgets": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "List budgets",
+                "operationId": "get_purchase_orders_budgets",
+                "description": "The budgets of the key's companies (#533): named pools of money for a budget year, each with its approved amount and what is committed (issued POs approved - or ordered, a setting - and not yet delivered), spent (delivered, at their actual cost when entered) and remaining, which may be below zero. Net or gross as Purchase orders -> Settings -> Budgets says. Budgets are added and changed on screen.",
+                "parameters": [
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "A budget year (named by the year it starts in), e.g. 2026"
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Text in the id or name"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PurchaseOrderBudget"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/budgets/{id}": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "A budget, with its purchase orders",
+                "operationId": "get_purchase_orders_budgets_id",
+                "description": "One budget and every purchase order counted against it, with how each counts: committed, spent, pending (still being approved) or not_counted (received, or in another currency).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The budget id"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderBudget"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/received": {
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Record what has arrived",
+                "operationId": "post_purchase_orders_id_received",
+                "description": "How many of each line item arrived - when Purchase orders -> Settings -> General has \"Received quantity per line\" on. With mark_delivered, a PO whose every line has fully arrived moves to Delivered (which budgets count as spent). Needs Register. Answers with the purchase order.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrder"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Get a purchase order",
+                "operationId": "get_purchase_orders_id",
+                "description": "One PO with its line items, the records it is linked to (tickets, changes, projects, assets, licences) and its documents - name, size, version, SHA-256 and which is the original. Documents are listed, not served: downloading goes through the PO page, where Files records who opened what.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrder"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Change a purchase order",
+                "operationId": "patch_purchase_orders_id",
+                "description": "Only the fields sent are changed; every change is on the PO's history. The key's analyst must also have Register and edit purchase orders. A PO cannot move between companies.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrder"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Delete a purchase order",
+                "operationId": "delete_purchase_orders_id",
+                "description": "Deletes the PO and its lines and links. The key's analyst must also have Delete purchase orders.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "x-permission": "purchase_orders.delete",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "deleted": {
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.delete permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/history": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "A purchase order's history",
+                "operationId": "get_purchase_orders_id_history",
+                "description": "Every change to the PO - field, old and new value, who and when, and whether it came from the screens or the API - oldest first.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PurchaseOrderHistoryEntry"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/approval": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "A purchase order's approval",
+                "operationId": "get_purchase_orders_id_approval",
+                "description": "Where the approval stands: its chain, every step and its state (approved, waiting, skipped with the reason), who it is waiting on, a team's votes, whether it is stuck, every sign-off (with the name typed, the time and the IP address), the signed record the server wrote when it ended (its file and SHA-256), and anything changed since it was approved. status is null when it has never been sent; chains lists the chains it could be sent to.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Send a purchase order for approval",
+                "operationId": "post_purchase_orders_id_approval",
+                "description": "Sends the PO to the first step of the chain whose \"Use this chain when\" fits it (or the chain named). The key's analyst needs Register and edit purchase orders. While it waits, what it is decided on - total, currency, category, cost centre, Requested by, the other party, status - cannot be changed.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/approval/decision": {
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Approve, return or reject a step",
+                "operationId": "post_purchase_orders_id_approval_decision",
+                "description": "The key's analyst signs the current step off - only if it is waiting on them, exactly as on screen (nobody decides a PO they registered or asked for, unless the chain allows it). A team member's approval is a vote. Returning and rejecting need a comment. The sign-off records the typed name, the time and the connection's IP address.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/approval/withdraw": {
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Withdraw a purchase order from approval",
+                "operationId": "post_purchase_orders_id_approval_withdraw",
+                "description": "Takes it out of approval; it goes back to the status it had before it was sent. The sign-offs so far stay on record. Needs Register.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/approval/resubmit": {
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Resubmit a returned purchase order",
+                "operationId": "post_purchase_orders_id_approval_resubmit",
+                "description": "Sends a PO that was returned for corrections back into approval, as a new round - from the step that returned it, or from the first step when Purchase orders -> Settings -> Approvals says so. Needs Register.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-orders/{id}/approval/reopen": {
+            "post": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "Reopen an approved purchase order",
+                "operationId": "post_purchase_orders_id_approval_reopen",
+                "description": "Ends an approved state so what it was approved on can be changed (when Settings locks it after approval); send it for approval again afterwards. The signed record of the approval is kept. Needs Register.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "The purchase order id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "x-permission": "purchase_orders.update",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PurchaseOrderApproval"
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request body is not valid JSON.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.update permission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No record with that id (or it is outside the key's company scope).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A required field is missing, or a field value is not acceptable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The key exceeded its per-minute rate limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/purchase-order-statuses": {
+            "get": {
+                "tags": [
+                    "Purchase orders"
+                ],
+                "summary": "List PO statuses",
+                "operationId": "get_purchase_order_statuses",
+                "description": "The statuses a PO can have, in their order, each with its stage - the fixed meaning the module acts on (new, documents, approval, returned, rejected, approved, archived) - so a renamed status still means the same thing.",
+                "x-permission": "purchase_orders.read",
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PurchaseOrderStatus"
+                                            }
+                                        },
+                                        "meta": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaginationMeta"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The API key is missing or invalid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The key does not have the purchase_orders.read permission.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -40946,6 +42833,772 @@
                     }
                 }
             },
+            "PurchaseOrder": {
+                "type": "object",
+                "description": "A purchase order, received or issued. lines, links and documents come on GET /purchase-orders/{id}, POST and PATCH only.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The internal number, null until one is issued."
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": [
+                            "received",
+                            "issued"
+                        ]
+                    },
+                    "party_type": {
+                        "type": "string",
+                        "enum": [
+                            "supplier",
+                            "customer",
+                            "other"
+                        ]
+                    },
+                    "party": {
+                        "type": "string",
+                        "description": "The other party as shown: the supplier, the customer company (and person) or the one-off organisation."
+                    },
+                    "supplier": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "customer_company_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "customer_user_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "party_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "supplier_customer_number": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "The number the supplier knows you by, set on the supplier (#601)"
+                    },
+                    "their_reference": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "po_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "notes": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "currency": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "total": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "stage": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "waiting_working_days": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Working days in the current status, while it is a waiting one."
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The person who asked for it (7.0.0); a manager approval step goes to their manager.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "category": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "expected_delivery_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "tax_rate": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The tax rate on the total (null with line items - each line has its own - or with no tax).",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "tax_percent": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "The percent the PO was saved with - copied, so a rate changed later never changes it."
+                    },
+                    "total_net": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Before tax; null when no tax applies (total is then what was typed)."
+                    },
+                    "total_tax": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "prices_include_tax": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "description": "Whether its amounts were typed including tax; total and unit prices sent in PATCH are read the same way."
+                    },
+                    "budget": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The budget an issued PO counts against.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "actual_cost": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "What it finally cost, including tax."
+                    },
+                    "actual_net": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "delivered_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "Stamped when it reached a Delivered status."
+                    },
+                    "overdue": {
+                        "type": "boolean"
+                    },
+                    "cost_centre": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "contract": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "company_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "registered_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "description": "Send it back in PATCH lines to keep the line (and what was made from it); a line sent without an id is new."
+                                },
+                                "line_no": {
+                                    "type": "integer"
+                                },
+                                "description": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "number"
+                                },
+                                "unit_price": {
+                                    "type": "number"
+                                },
+                                "line_total": {
+                                    "type": "number"
+                                },
+                                "tax_rate_id": {
+                                    "type": "integer",
+                                    "nullable": true
+                                },
+                                "tax_percent": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "line_net": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "line_tax": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "received_qty": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "assets_made": {
+                                    "type": "integer"
+                                },
+                                "stock_booked": {
+                                    "type": "number"
+                                }
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "type": {
+                                    "type": "string"
+                                },
+                                "entity_id": {
+                                    "type": "integer"
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "size": {
+                                    "type": "integer"
+                                },
+                                "mime": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "version": {
+                                    "type": "integer"
+                                },
+                                "versions": {
+                                    "type": "integer"
+                                },
+                                "uploaded_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                },
+                                "uploaded_by": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "sha256": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "original": {
+                                    "type": "boolean",
+                                    "description": "The original PO document: locked, never replaced."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "PurchaseOrderStatus": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "stage": {
+                        "type": "string",
+                        "enum": [
+                            "new",
+                            "documents",
+                            "approval",
+                            "returned",
+                            "rejected",
+                            "approved",
+                            "ordered",
+                            "delivered",
+                            "archived"
+                        ]
+                    },
+                    "colour": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "PurchaseOrderBudget": {
+                "type": "object",
+                "description": "A budget: a named pool of money for a budget year, optionally tied to a cost centre. purchase_orders comes on GET .../budgets/{id} only.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "code": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "budget_year": {
+                        "type": "integer"
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number"
+                    },
+                    "committed": {
+                        "type": "number",
+                        "description": "Issued POs approved (or ordered - a setting) and not yet delivered."
+                    },
+                    "spent": {
+                        "type": "number",
+                        "description": "Delivered POs, at their actual cost when entered."
+                    },
+                    "remaining": {
+                        "type": "number",
+                        "description": "amount - committed - spent; may be below zero."
+                    },
+                    "over": {
+                        "type": "boolean"
+                    },
+                    "cost_centre": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "owner": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_open": {
+                        "type": "boolean"
+                    },
+                    "company_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "po_count": {
+                        "type": "integer"
+                    },
+                    "purchase_orders": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "number": {
+                                    "type": "string"
+                                },
+                                "title": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "amount": {
+                                    "type": "number"
+                                },
+                                "actual_cost": {
+                                    "type": "number",
+                                    "nullable": true
+                                },
+                                "counts_as": {
+                                    "type": "string",
+                                    "enum": [
+                                        "committed",
+                                        "spent",
+                                        "pending",
+                                        "not_counted"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "PurchaseOrderHistoryEntry": {
+                "type": "object",
+                "properties": {
+                    "field": {
+                        "type": "string"
+                    },
+                    "old": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "new": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "source": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                }
+            },
+            "PurchaseOrderApproval": {
+                "type": "object",
+                "description": "Where a purchase order's approval stands. status is null when it has never been sent. Sign-offs keep the name the person typed, the time and the IP address.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "pending",
+                            "returned",
+                            "approved",
+                            "rejected",
+                            "withdrawn",
+                            "reopened"
+                        ]
+                    },
+                    "chain": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "round": {
+                        "type": "integer"
+                    },
+                    "step": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "no": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "no": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "who": {
+                                    "type": "string",
+                                    "enum": [
+                                        "person",
+                                        "team",
+                                        "manager",
+                                        "cc_owner"
+                                    ]
+                                },
+                                "state": {
+                                    "type": "string"
+                                },
+                                "skip_detail": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    },
+                    "waiting_on": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "votes": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "approvals": {
+                                "type": "integer"
+                            },
+                            "needed": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "stuck": {
+                        "type": "boolean"
+                    },
+                    "stuck_reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "signoffs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "step_no": {
+                                    "type": "integer"
+                                },
+                                "step": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "round": {
+                                    "type": "integer"
+                                },
+                                "decision": {
+                                    "type": "string",
+                                    "enum": [
+                                        "approved",
+                                        "returned",
+                                        "rejected"
+                                    ]
+                                },
+                                "by": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "portal": {
+                                    "type": "boolean"
+                                },
+                                "typed_name": {
+                                    "type": "string"
+                                },
+                                "comment": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "ip_address": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "override": {
+                                    "type": "boolean"
+                                },
+                                "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    },
+                    "record": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "The signed record the server wrote when the approval ended, kept in the PO's documents.",
+                        "properties": {
+                            "file_id": {
+                                "type": "integer"
+                            },
+                            "sha256": {
+                                "type": "string"
+                            },
+                            "pdf_file_id": {
+                                "type": "integer",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "changed_since_approval": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string"
+                                },
+                                "approved": {
+                                    "type": "string"
+                                },
+                                "now": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "chains": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "PurchaseOrderSpend": {
+                "type": "object",
+                "properties": {
+                    "group": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "number"
+                    }
+                }
+            },
             "ChangeMoved": {
                 "allOf": [
                     {
@@ -45525,6 +48178,11 @@
                     "dpia_dms_link": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "data_protection": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "GH #569. DPA and TOMs as they apply - dpa {source: supplier|contract, required: not_assessed|yes|no, status: outstanding|received|signed, signed_date, link}, toms {source, status: not_assessed|requested|received|reviewed|not_applicable, reviewed_date, link, review_due} - transfer_state (not_assessed|yes|no), transfers [{country (ISO 3166-1 alpha-2), mechanism: adequacy|scc|bcr|derogation|other, link}], open [dpa_unsigned|toms_unreviewed|toms_review_due|transfer_no_country|transfer_no_mechanism], assessed, own (the contract's own values). Write with dpa_own / toms_own (0/1), dpa_required, dpa_status, dpa_signed_date, dpa_link, toms_status, toms_reviewed_date, toms_link, transfer_state, transfers. Null before Database Verification."
                     }
                 }
             },
@@ -51391,6 +54049,12 @@
                         "nullable": true,
                         "description": "The address their service desk takes tickets on (GH #307)"
                     },
+                    "customer_number": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 100,
+                        "description": "The number this supplier knows you by - shown on contracts, purchase orders and the PO PDF (#601)"
+                    },
                     "type": {
                         "type": "object",
                         "nullable": true
@@ -51595,6 +54259,11 @@
                             "ticket_email": {
                                 "type": "string",
                                 "nullable": true
+                            },
+                            "customer_number": {
+                                "type": "string",
+                                "nullable": true,
+                                "maxLength": 100
                             },
                             "type": {
                                 "type": "object",
@@ -54238,6 +56907,13 @@
             "ProjectItem": {
                 "type": "object",
                 "properties": {
+                    "contributes_to": {
+                        "type": "array",
+                        "description": "GH #592: objective item ids, in projects above, it contributes to (only projects the key may see)",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
                     "id": {
                         "type": "integer"
                     },
