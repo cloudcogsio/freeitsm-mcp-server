@@ -5,7 +5,7 @@
 A standalone [MCP](https://modelcontextprotocol.io) server that lets an AI assistant work with
 [FreeITSM](https://github.com/edmozley/freeitsm) through its REST API (`/api/v1`): search, read,
 create and update tickets, changes, tasks, problems, knowledge, assets and everything else the API offers
-(360 endpoints in FreeITSM 6.4).
+(378 endpoints in FreeITSM 7.3).
 
 **The API key is the security boundary.** The server is a plain API client: what the key may do
 (its permissions, company scope, expiry, rate limit and the analyst it acts as) is all the
